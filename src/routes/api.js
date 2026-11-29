@@ -1925,9 +1925,6 @@ router.post('/orders/place', async (req, res) => {
 					const swiggyCartData = updateRes.data?.data || {};
 					let cartId = String(swiggyCartData.originalCartId || swiggyCartData.cartId || swiggyCartData.cart?.id || '');
 					let swiggyOrderTotal = Number(swiggyCartData.order_total ?? 0);
-					// Step 2: Apply coupon on Swiggy if provided and not yet discounted/applied
-					if (couponCode && (String(swiggyCartData.coupon_applied || '').toUpperCase() !== String(couponCode).toUpperCase() || Number(swiggyCartData.coupon_discount_total || 0) === 0)) {
-						const couponRes = await SwiggyService.applyCoupon(couponCode, tid, token, userId, {
 								// Step 2: Apply coupon on Swiggy if provided (or BHIMNEW if eligible) and not yet discounted/applied
 								const effectiveCoupon = String(couponCode || swiggyCartData.coupon_applied || '').trim();
 								if (effectiveCoupon && (String(swiggyCartData.coupon_applied || '').toUpperCase() !== effectiveCoupon.toUpperCase() || Number(swiggyCartData.coupon_discount_total || 0) === 0)) {
@@ -1955,7 +1952,7 @@ router.post('/orders/place', async (req, res) => {
 								const placeRes = await SwiggyService.placeOrder({
 									paymentMethod: paymentMethod || 'UPIIntent',
 									upiVpa: upiVpa || '',
-									couponCode: couponCode || '',
+									couponCode: effectiveCoupon || '',
 									transaction_amount: finalTxAmount,
 									addressId,
 									lat,
