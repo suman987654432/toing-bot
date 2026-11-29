@@ -650,9 +650,44 @@ const SwiggyService = {
 	/* ==========================================================
 	   3. SEARCH & MENU (Live Toing endpoints from toing_search.har)
 	   ========================================================== */
+	// Short-lived discovery cache (90s TTL, max 80 entries) + in-flight request coalescing
+	_discCache: new Map(),
+	_discInFlight: new Map(),
+	_getDiscCache(key) {
+		const entry = this._discCache.get(key);
+		if (!entry) return null;
+		if (Date.now() - entry.ts > 90000) {
+			this._discCache.delete(key);
+			return null;
+		}
+		return entry.val;
+	},
+	_setDiscCache(key, val) {
+		if (this._discCache.size >= 80) {
+			const firstKey = this._discCache.keys().next().value;
+			if (firstKey) this._discCache.delete(firstKey);
+		}
+		this._discCache.set(key, { ts: Date.now(), val });
+	},
 	// Search Live Food & Restaurants (Direct from disc.swiggy.com)
 	async searchRestaurants(query, lat = 25.6074, lng = 85.1587, tid = '', token = '', city = '') {
 		const cleanQuery = (query || 'Pizza').trim();
+		const cacheKey = `s:${cleanQuery.toLowerCase()}:${Number(lat).toFixed(3)},${Number(lng).toFixed(3)}`;
+		const cached = this._getDiscCache(cacheKey);
+		if (cached) return cached;
+		if (this._discInFlight.has(cacheKey)) return await this._discInFlight.get(cacheKey);
+		const reqPromise = this._fetchSearchRestaurants(cleanQuery, lat, lng, tid, token, city).then((res) => {
+			if (res?.success && Array.isArray(res.restaurants) && res.restaurants.length > 0) {
+				this._setDiscCache(cacheKey, res);
+			}
+			return res;
+		}).finally(() => {
+			this._discInFlight.delete(cacheKey);
+		});
+		this._discInFlight.set(cacheKey, reqPromise);
+		return await reqPromise;
+	},
+	async _fetchSearchRestaurants(cleanQuery, lat = 25.6074, lng = 85.1587, tid = '', token = '', city = '') {
 		const discUrl = `https://disc.swiggy.com/api/v3/search/RESTAURANT?lat=${lat}&lng=${lng}`;
 		const payload = {
 			categoryPage: 'FOOD',
@@ -766,6 +801,10 @@ const SwiggyService = {
 				restaurants: list,
 			};
 		} catch (error) {
+			const status = error.response?.status;
+			if ((tid || token) && (status === 401 || status === 403)) {
+				return await this._fetchSearchRestaurants(cleanQuery, lat, lng, '', '', city);
+			}
 			return {
 				success: false,
 				error: error.response?.data || error.message
@@ -905,8 +944,24 @@ const SwiggyService = {
 		}
 		return groups;
 	},
-	// Fetch Live Restaurant Menu (Direct from disc.swiggy.com)
+	// Fetch Live Restaurant Menu (Direct from disc.swiggy.com, 90s cache + coalescing)
 	async getMenu(restaurantId, lat = 25.2730006, lng = 82.9639115, tid = '', token = '') {
+		const cacheKey = `m:${restaurantId}:${Number(lat).toFixed(3)},${Number(lng).toFixed(3)}`;
+		const cached = this._getDiscCache(cacheKey);
+		if (cached) return cached;
+		if (this._discInFlight.has(cacheKey)) return await this._discInFlight.get(cacheKey);
+		const reqPromise = this._fetchMenu(restaurantId, lat, lng, tid, token).then((res) => {
+			if (res?.success && Array.isArray(res.items) && res.items.length > 0) {
+				this._setDiscCache(cacheKey, res);
+			}
+			return res;
+		}).finally(() => {
+			this._discInFlight.delete(cacheKey);
+		});
+		this._discInFlight.set(cacheKey, reqPromise);
+		return await reqPromise;
+	},
+	async _fetchMenu(restaurantId, lat = 25.2730006, lng = 82.9639115, tid = '', token = '') {
 		const url = `https://disc.swiggy.com/api/v2/menu/${restaurantId}?complete-menu=true&lat=${lat}&lng=${lng}`;
 		try {
 			const response = await axios.post(url, {}, {
@@ -1104,6 +1159,10 @@ const SwiggyService = {
 				data: response.data,
 			};
 		} catch (error) {
+			const status = error.response?.status;
+			if ((tid || token) && (status === 401 || status === 403)) {
+				return await this._fetchMenu(restaurantId, lat, lng, '', '');
+			}
 			return {
 				success: false,
 				error: error.response?.data || error.message,

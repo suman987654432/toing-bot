@@ -1364,9 +1364,11 @@ function toggleCategoryAccordion(catId) {
 	}
 }
 
+let _menuRenderToken = 0;
 function renderMenuItems() {
 	const menuContainer = document.getElementById('menuItemsList');
 	if (!menuContainer || !state.currentMenu || !state.currentMenu.items) return;
+	const renderToken = ++_menuRenderToken;
 	let items = state.currentMenu.items || [];
 	// Filter Veg
 	if (state.menuVegFilter) {
@@ -1390,17 +1392,14 @@ function renderMenuItems() {
 		}
 		categoriesMap.get(cat).push(item);
 	});
-	let html = '';
-	let catIndex = 0;
-	for (const [catName, catDishes] of categoriesMap.entries()) {
-		catIndex++;
+	const buildCategoryHtml = (catName, catDishes, catIndex) => {
 		const catId = `cat_${catIndex}`;
 		if (state.menuPriceSort === 'asc') {
 			catDishes.sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
 		} else if (state.menuPriceSort === 'desc') {
 			catDishes.sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
 		}
-		html += `
+		let chunk = `
       <div class="category-section">
         <div class="category-header" onclick="toggleCategoryAccordion('${catId}')">
           <div class="cat-left">
@@ -1418,7 +1417,7 @@ function renderMenuItems() {
 			const qty = cartMatches.reduce((sum, ci) => sum + ci.quantity, 0);
 			const primaryCartId = cartMatches[0]?.id || item.id;
 			const discountPct = (item.originalPrice && item.originalPrice > item.price) ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100) : 0;
-			html += `
+			chunk += `
         <div class="dish-item-card">
           <div class="dish-item-info">
             <div class="${item.isVeg ? 'veg-symbol' : 'nonveg-symbol'}">
@@ -1450,12 +1449,39 @@ function renderMenuItems() {
         </div>
       `;
 		});
-		html += `
+		chunk += `
         </div>
       </div>
     `;
+		return chunk;
+	};
+	const entries = Array.from(categoriesMap.entries());
+	let firstHtml = '';
+	let firstDishCount = 0;
+	let cursor = 0;
+	while (cursor < entries.length && (cursor === 0 || firstDishCount < 35)) {
+		const [cName, cDishes] = entries[cursor];
+		firstHtml += buildCategoryHtml(cName, cDishes, cursor + 1);
+		firstDishCount += cDishes.length;
+		cursor++;
 	}
-	menuContainer.innerHTML = html;
+	menuContainer.innerHTML = firstHtml;
+	if (cursor < entries.length) {
+		const renderNextBatch = () => {
+			if (renderToken !== _menuRenderToken) return;
+			let batchHtml = '';
+			let batchCount = 0;
+			while (cursor < entries.length && (batchCount === 0 || batchCount < 35)) {
+				const [cName, cDishes] = entries[cursor];
+				batchHtml += buildCategoryHtml(cName, cDishes, cursor + 1);
+				batchCount += cDishes.length;
+				cursor++;
+			}
+			if (batchHtml) menuContainer.insertAdjacentHTML('beforeend', batchHtml);
+			if (cursor < entries.length) requestAnimationFrame(renderNextBatch);
+		};
+		requestAnimationFrame(renderNextBatch);
+	}
 }
 
 function handleBuyNow(itemId) {
