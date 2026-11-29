@@ -1434,6 +1434,12 @@ router.post('/cart/update', async (req, res) => {
 		const itemTotalForBhim = Math.max(Number(d.cart_subtotal ?? d.item_total ?? 0), reqItemsSubtotalForBhim);
 		if (String(d.coupon_applied || '').toUpperCase() === 'BHIMNEW' || String(req.body.couponCode || '').toUpperCase() === 'BHIMNEW') {
 			bhimStatus = 'applied';
+			if (!req.body.couponCode && String(d.coupon_applied || '').toUpperCase() === 'BHIMNEW') {
+				autoAppliedCoupon = {
+					code: 'BHIMNEW',
+					discount: Number(d.coupon_discount_total || 50),
+				};
+			}
 		} else if (result.success && tid && req.body.autoApplyBhim !== false && !req.body.couponCode && !d.coupon_applied && !d.is_coupon_applied) {
 			if (itemTotalForBhim >= 99) {
 				try {
