@@ -1916,8 +1916,10 @@ function syncCartBillWithApi(items, rawItemTotal) {
 		return;
 	}
 	const key = JSON.stringify({
+		u: state.activeAccount?._id || state.activeAccount?.phone || '',
 		r: state.cart.restaurantId,
 		a: state.selectedAddressId,
+		c: state.cart.couponCode || '',
 		i: items.map((x) => `${x.id}:${x.quantity}:${x.price}`),
 	});
 	if (key === cartBillSyncKey && state.cart.liveBill) return;
@@ -1954,9 +1956,15 @@ function syncCartBillWithApi(items, rawItemTotal) {
 					fetchCoupons();
 				}
 				renderCartBill(rawItemTotal);
+			} else if (data && data.error) {
+				showToast(data.error, true);
+				const delEl = document.getElementById('billDeliveryFee');
+				const taxEl = document.getElementById('billTaxes');
+				if (delEl && delEl.textContent === '...') delEl.textContent = 'N/A';
+				if (taxEl && taxEl.textContent === '...') taxEl.textContent = 'N/A';
 			}
 		} catch (e) {}
-	}, 250);
+	}, 80);
 }
 
 function openCookingRequestPrompt() {

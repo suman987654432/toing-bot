@@ -1358,7 +1358,9 @@ router.post('/cart/update', async (req, res) => {
 			const lng = Number(req.body.lng || selected.lng || 85.1587);
 			const rawAddrId = String(req.body.addressId || selected.id || active?.selectedAddressId || '');
 			const addressId = rawAddrId.startsWith('addr_') ? '' : rawAddrId;
-			cartPayload = {
+				const reqItemsSub = Array.isArray(req.body.items) ? req.body.items.reduce((s, i) => s + Number(i.price || 0) * Number(i.quantity || 1), 0) : 0;
+				const initialCoupon = String(req.body.couponCode || (req.body.autoApplyBhim !== false && reqItemsSub >= 99 ? 'BHIMNEW' : ''));
+				cartPayload = {
 				address_nudge_check: false,
 				batch_opt_in: false,
 				first_time_user: true,
@@ -1383,7 +1385,7 @@ router.post('/cart/update', async (req, res) => {
 				restaurantId: String(req.body.restaurantId || ''),
 				parent_restaurant_id: String(req.body.restaurantId || ''),
 				restaurantName: String(req.body.restaurantName || ''),
-				couponCode: String(req.body.couponCode || ''),
+				couponCode: initialCoupon,
 				cartItems: req.body.items.map((i) => ({
 					menu_item_id: String(i.baseId || i.id),
 					quantity: Number(i.quantity || 1),
