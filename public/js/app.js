@@ -147,7 +147,13 @@ function setButtonLoading(btnOrId, isLoading, loadingText = null, darkSpinner = 
 }
 // Toast notification helper
 function showToast(message, isError = false) {
-	toastEl.textContent = message;
+	let cleanMsg = String(message || '').trim();
+	if (/<!doctype|<html|<meta|<script|<div/i.test(cleanMsg)) {
+		cleanMsg = 'Swiggy server busy — please tap Refresh to retry.';
+	} else if (cleanMsg.length > 160) {
+		cleanMsg = cleanMsg.slice(0, 157) + '...';
+	}
+	toastEl.textContent = cleanMsg;
 	toastEl.style.backgroundColor = isError ? 'rgba(239, 68, 68, 0.95)' : 'rgba(15, 23, 42, 0.95)';
 	toastEl.classList.remove('hidden');
 	setTimeout(() => {
