@@ -4,6 +4,22 @@ if (window.Telegram && window.Telegram.WebApp) {
 	tg.ready();
 	tg.expand();
 }
+function tgConfirm(message) {
+	return new Promise((resolve) => {
+		const tg = window.Telegram?.WebApp;
+		if (tg && typeof tg.showConfirm === 'function') {
+			try {
+				tg.showConfirm(String(message || 'Are you sure?'), (ok) => resolve(Boolean(ok)));
+				return;
+			} catch (e) {}
+		}
+		try {
+			resolve(window.confirm(String(message || 'Are you sure?')));
+		} catch (e) {
+			resolve(true);
+		}
+	});
+}
 // Per-user isolation ID (Telegram User ID inside Mini App, or persistent browser ID)
 function getTelegramUserId() {
 	const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
@@ -266,7 +282,7 @@ function filterAccounts() {
 	renderAccountsList();
 }
 async function handleClearAllAccounts() {
-	if (!confirm('Are you sure you want to delete ALL accounts?')) return;
+	if (!(await tgConfirm('Are you sure you want to delete ALL accounts?'))) return;
 	try {
 		const res = await fetch('/api/accounts/delete-all', {
 			method: 'POST'
@@ -544,7 +560,7 @@ async function switchActiveAccount(id) {
 	}
 }
 async function deleteAccount(id) {
-	if (!confirm('Are you sure you want to remove this account?')) return;
+	if (!(await tgConfirm('Are you sure you want to remove this account?'))) return;
 	try {
 		const res = await fetch(`/api/accounts/${id}`, {
 			method: 'DELETE'
@@ -695,19 +711,39 @@ async function selectDeliveryAddress(addressId) {
 		}
 	} catch (e) {}
 }
-// Delete Address
+// Delete Address (instant optimistic UI, no blocking window.confirm in Telegram WebView)
 async function deleteAddress(addressId) {
-	if (!confirm('Are you sure you want to delete this address?')) return;
+	const prevAddresses = state.addresses.slice();
+	const prevSelectedId = state.selectedAddressId;
+	const prevSelected = state.selectedAddress;
+	state.addresses = state.addresses.filter((a) => String(a.id) !== String(addressId));
+	if (String(state.selectedAddressId) === String(addressId)) {
+		state.selectedAddress = state.addresses[0] || null;
+		state.selectedAddressId = state.selectedAddress?.id || '';
+	}
+	updateDeliveryBanner();
+	renderAddressesList();
 	try {
-		const res = await fetch(`/api/addresses/${addressId}`, {
+		const res = await fetch(`/api/addresses/${encodeURIComponent(addressId)}`, {
 			method: 'DELETE'
 		});
 		const data = await res.json();
 		if (data.success) {
 			showToast('Address removed');
-			loadAddresses();
+		} else {
+			state.addresses = prevAddresses;
+			state.selectedAddressId = prevSelectedId;
+			state.selectedAddress = prevSelected;
+			updateDeliveryBanner();
+			renderAddressesList();
+			showToast(data.error || 'Failed to delete address', true);
 		}
 	} catch (e) {
+		state.addresses = prevAddresses;
+		state.selectedAddressId = prevSelectedId;
+		state.selectedAddress = prevSelected;
+		updateDeliveryBanner();
+		renderAddressesList();
 		showToast('Failed to delete address', true);
 	}
 }
@@ -1525,11 +1561,11 @@ function updateCustomiseTotal() {
 	if (btnPrice) btnPrice.textContent = `₹${rounded}`;
 }
 
-function confirmCustomiseAddToCart() {
+async function confirmCustomiseAddToCart() {
 	if (!currentCustomisingDish || !state.currentMenu) return;
 	const rest = state.currentMenu.restaurant;
 	if (state.cart.restaurantId && String(state.cart.restaurantId) !== String(rest.id)) {
-		if (!confirm(`Your cart already contains items from "${state.cart.restaurantName}". Reset cart and add from "${rest.name}"?`)) {
+		if (!(await tgConfirm(`Your cart already contains items from "${state.cart.restaurantName}". Reset cart and add from "${rest.name}"?`))) {
 			return;
 		}
 		state.cart.items = {};
@@ -1594,14 +1630,14 @@ function confirmCustomiseAddToCart() {
 	updateCartView();
 }
 
-function handleAddToCart(itemId) {
+async function handleAddToCart(itemId) {
 	if (!state.currentMenu) return;
 	const item = state.currentMenu.items.find((i) => String(i.id) === String(itemId));
 	if (!item) return;
 	const rest = state.currentMenu.restaurant;
 	// Check if adding from another restaurant
 	if (state.cart.restaurantId && String(state.cart.restaurantId) !== String(rest.id)) {
-		if (!confirm(`Your cart already contains items from "${state.cart.restaurantName}". Reset cart and add from "${rest.name}"?`)) {
+		if (!(await tgConfirm(`Your cart already contains items from "${state.cart.restaurantName}". Reset cart and add from "${rest.name}"?`))) {
 			return;
 		}
 		state.cart.items = {};
@@ -1683,8 +1719,8 @@ function updateFloatingCartBar() {
 	}
 }
 
-function clearCart() {
-	if (!confirm('Clear all items from your cart?')) return;
+async function clearCart() {
+	if (!(await tgConfirm('Clear all items from your cart?'))) return;
 	state.cart.items = {};
 	state.cart.restaurantId = null;
 	state.cart.restaurantName = '';

@@ -143,7 +143,7 @@ const mergeAddressLists = (primary = [], secondary = []) => {
     if (locKey && seenLocs.has(locKey)) return;
     if (id) seenIds.add(id);
     if (locKey) seenLocs.add(locKey);
-    out.push(item);
+    out.push({ ...item, addedAt: item.addedAt || Date.now() });
   };
   (Array.isArray(primary) ? primary : []).forEach(push);
   (Array.isArray(secondary) ? secondary : []).forEach(push);

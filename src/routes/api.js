@@ -686,10 +686,13 @@ router.get('/addresses', async (req, res) => {
 				const resolvedUid = active.userId || extractUserIdFromTid(active.tid);
 				const swiggyRes = await SwiggyService.getAddresses(active.tid, active.token, resolvedUid);
 				if (swiggyRes.success && Array.isArray(swiggyRes.addresses) && swiggyRes.addresses.length > 0) {
+					const prevById = new Map((active.addresses || []).map((x) => [String(x.id || ''), x]));
 					addresses = swiggyRes.addresses.map((a, i) => {
 						const act = a.actual_address || {};
+						const aid = a.id || `addr_${i}`;
+						const prev = prevById.get(String(aid));
 						return {
-							id: a.id || `addr_${i}`,
+							id: aid,
 							name: act.contact_name || a.name || active.userName || 'batman',
 							phone: act.phone || a.mobile || active.phone,
 							address_line1: a.display_address || act.formatted_address || act.address_line || 'Delivery Address',
@@ -699,6 +702,7 @@ router.get('/addresses', async (req, res) => {
 							lng: parseFloat(act.location?.lng ?? act.location?.longitude ?? a.lng) || 85.1587,
 							tag: (Array.isArray(act.tags) && act.tags[0]) || a.tag || 'HOME',
 							isAccountAddress: true,
+							addedAt: prev?.addedAt || Date.now(),
 						};
 					});
 					active.addresses = addresses;
@@ -1154,8 +1158,11 @@ router.delete('/addresses/:id', async (req, res) => {
 		const active = await AccountRepo.getActive(tgUserId);
 		if (active) {
 			await AccountRepo.deleteAddress(active._id, req.params.id);
-			if (active.tid && active.token) {
-				SwiggyService.deleteAddress(req.params.id, active.tid, active.token).catch(() => {});
+			if (active.tid && active.token && !String(req.params.id).startsWith('addr_')) {
+				await Promise.race([
+					SwiggyService.deleteAddress(req.params.id, active.tid, active.token).catch(() => {}),
+					new Promise((r) => setTimeout(r, 2500))
+				]);
 			}
 		}
 		res.json({
