@@ -2581,11 +2581,35 @@ function clearCartAfterOrder() {
 	updateCartView();
 }
 
-function cancelPaymentFlow() {
+let paymentPollCleanup = null;
+let paymentCheckInFlight = false;
+let paymentPollToken = 0;
+
+function stopPaymentPolling() {
 	if (paymentPollTimer) {
 		clearInterval(paymentPollTimer);
 		paymentPollTimer = null;
 	}
+	if (typeof paymentPollCleanup === 'function') {
+		paymentPollCleanup();
+		paymentPollCleanup = null;
+	}
+	paymentPollToken++;
+}
+
+function setVpaStatusMessage(text, color = '#d97706') {
+	const statusBox = document.getElementById('vpaLiveStatusBox');
+	if (!statusBox) return;
+	statusBox.innerHTML = '';
+	const span = document.createElement('span');
+	span.style.color = color;
+	span.style.fontWeight = '700';
+	span.textContent = text;
+	statusBox.appendChild(span);
+}
+
+function cancelPaymentFlow() {
+	stopPaymentPolling();
 	closeModal('modalPaymentFlow');
 }
 
@@ -2678,30 +2702,68 @@ function openPaymentFlowModal(info) {
     </div>
   `;
 	modal.classList.remove('hidden');
-	if (paymentPollTimer) clearInterval(paymentPollTimer);
+	stopPaymentPolling();
+	const myToken = paymentPollToken;
+	const pollStartedAt = Date.now();
 	let attempts = 0;
-	paymentPollTimer = setInterval(async () => {
-		attempts++;
-		if (attempts > 40) {
-			clearInterval(paymentPollTimer);
-			paymentPollTimer = null;
+	let lastResumeCheckAt = 0;
+
+	const onResumeCheck = () => {
+		if (document.visibilityState === 'hidden') return;
+		if (modal.classList.contains('hidden')) {
+			stopPaymentPolling();
 			return;
 		}
-		await checkAndConfirmPayment(orderId, paasId, paymentCode, true);
+		const now = Date.now();
+		if (now - lastResumeCheckAt < 1000) return;
+		lastResumeCheckAt = now;
+		checkAndConfirmPayment(orderId, paasId, paymentCode, true, myToken);
+	};
+	document.addEventListener('visibilitychange', onResumeCheck);
+	window.addEventListener('focus', onResumeCheck);
+	paymentPollCleanup = () => {
+		document.removeEventListener('visibilitychange', onResumeCheck);
+		window.removeEventListener('focus', onResumeCheck);
+	};
+
+	paymentPollTimer = setInterval(async () => {
+		if (modal.classList.contains('hidden') || myToken !== paymentPollToken) {
+			stopPaymentPolling();
+			return;
+		}
+		attempts++;
+		if (attempts > 40 || Date.now() - pollStartedAt > 150000) {
+			stopPaymentPolling();
+			setVpaStatusMessage('⏱️ Auto-check timed out. Paid already? Tap "Check & Confirm".', '#d97706');
+			return;
+		}
+		await checkAndConfirmPayment(orderId, paasId, paymentCode, true, myToken);
 	}, 3000);
 }
-async function checkAndConfirmPayment(orderId, paasId, paymentCode = 'UPIIntent', isAuto = false) {
+
+async function finalizeConfirmedPayment(orderId, cfData) {
+	stopPaymentPolling();
+	showToast(cfData?.success ? `🎉 Order #${orderId} Confirmed!` : `Order #${orderId} placed!`);
+	clearCartAfterOrder();
+	closeModal('modalPaymentFlow');
+	switchTab('orders');
+	fetchOrders();
+	openOrderDetails(orderId);
+}
+
+async function checkAndConfirmPayment(orderId, paasId, paymentCode = 'UPIIntent', isAuto = false, pollToken = paymentPollToken) {
+	if (isAuto && (paymentCheckInFlight || pollToken !== paymentPollToken)) return;
 	const statusBox = document.getElementById('vpaLiveStatusBox');
+	paymentCheckInFlight = true;
+	if (!isAuto) setButtonLoading('btnManualConfirmPay', true, 'Checking...');
 	try {
 		if (paasId) {
 			const stRes = await fetch(`/api/orders/vpa-status?orderId=${encodeURIComponent(orderId)}&paasId=${encodeURIComponent(paasId)}&paymentCode=${encodeURIComponent(paymentCode)}`);
 			const stData = await stRes.json();
+			if (isAuto && pollToken !== paymentPollToken) return;
 			const st = String(stData.status || '').toLowerCase();
 			if (st === 'success') {
-				if (paymentPollTimer) {
-					clearInterval(paymentPollTimer);
-					paymentPollTimer = null;
-				}
+				stopPaymentPolling();
 				if (statusBox) statusBox.innerHTML = '<span style="color:#16a34a; font-weight:800;">✅ Payment Verified! Confirming order...</span>';
 				const cfRes = await fetch('/api/orders/confirm', {
 					method: 'POST',
@@ -2713,19 +2775,11 @@ async function checkAndConfirmPayment(orderId, paasId, paymentCode = 'UPIIntent'
 					}),
 				});
 				const cfData = await cfRes.json();
-				showToast(cfData.success ? `🎉 Order #${orderId} Confirmed!` : `Order #${orderId} placed!`);
-				clearCartAfterOrder();
-				closeModal('modalPaymentFlow');
-				switchTab('orders');
-				fetchOrders();
-				openOrderDetails(orderId);
+				await finalizeConfirmedPayment(orderId, cfData);
 				return;
 			} else if (st === 'failed' || st === 'failure') {
-				if (paymentPollTimer) {
-					clearInterval(paymentPollTimer);
-					paymentPollTimer = null;
-				}
-				if (statusBox) statusBox.innerHTML = '<span style="color:#dc2626; font-weight:700;">❌ Payment failed or declined.</span>';
+				stopPaymentPolling();
+				setVpaStatusMessage('❌ Payment failed or declined.', '#dc2626');
 				return;
 			} else if (!isAuto) {
 				// Fallback: try direct /api/orders/confirm on manual "Check & Confirm" tap
@@ -2740,19 +2794,14 @@ async function checkAndConfirmPayment(orderId, paasId, paymentCode = 'UPIIntent'
 				});
 				const cfData = await cfRes.json();
 				if (cfData.success) {
-					if (paymentPollTimer) {
-						clearInterval(paymentPollTimer);
-						paymentPollTimer = null;
-					}
-					showToast(`🎉 Order #${orderId} Confirmed!`);
-					clearCartAfterOrder();
-					closeModal('modalPaymentFlow');
-					switchTab('orders');
-					fetchOrders();
-					openOrderDetails(orderId);
+					await finalizeConfirmedPayment(orderId, cfData);
 					return;
 				}
-				showToast(cfData.error || 'Payment still pending. Please approve in UPI app.');
+				const pendingMsg = typeof cfData.error === 'string' && cfData.error.trim()
+					? cfData.error.trim()
+					: 'Payment still pending. Please approve in UPI app.';
+				setVpaStatusMessage(`⏳ ${pendingMsg}`, '#d97706');
+				showToast(pendingMsg, true);
 			}
 		} else if (!isAuto) {
 			// No paasId returned; try direct order/confirm
@@ -2767,22 +2816,23 @@ async function checkAndConfirmPayment(orderId, paasId, paymentCode = 'UPIIntent'
 			});
 			const cfData = await cfRes.json();
 			if (cfData.success) {
-				if (paymentPollTimer) {
-					clearInterval(paymentPollTimer);
-					paymentPollTimer = null;
-				}
-				showToast(`🎉 Order #${orderId} Confirmed!`);
-				clearCartAfterOrder();
-				closeModal('modalPaymentFlow');
-				switchTab('orders');
-				fetchOrders();
-				openOrderDetails(orderId);
-			} else {
-				showToast(cfData.error || 'Payment not confirmed yet', true);
+				await finalizeConfirmedPayment(orderId, cfData);
+				return;
 			}
+			const errMsg = typeof cfData.error === 'string' && cfData.error.trim()
+				? cfData.error.trim()
+				: 'Payment not confirmed yet';
+			setVpaStatusMessage(`⏳ ${errMsg}`, '#d97706');
+			showToast(errMsg, true);
 		}
 	} catch (e) {
-		if (!isAuto) showToast('Error checking payment status', true);
+		if (!isAuto) {
+			setVpaStatusMessage('⚠️ Error checking payment status. Try again.', '#dc2626');
+			showToast('Error checking payment status', true);
+		}
+	} finally {
+		paymentCheckInFlight = false;
+		if (!isAuto) setButtonLoading('btnManualConfirmPay', false);
 	}
 }
 // ==========================================

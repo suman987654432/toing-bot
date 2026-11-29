@@ -1469,9 +1469,13 @@ const SwiggyService = {
 				headers: buildPaymentHeaders(tid, token, userId),
 				timeout: 10000,
 			});
+			const ok = response.data?.statusCode === 0;
 			return {
-				success: response.data?.statusCode === 0,
+				success: ok,
 				data: response.data,
+				...(ok ? {} : {
+					error: response.data?.statusMessage || response.data?.message || 'Payment not confirmed yet',
+				}),
 			};
 		} catch (error) {
 			return {
@@ -1488,9 +1492,17 @@ const SwiggyService = {
 				headers: buildPaymentHeaders(tid, token, userId),
 				timeout: 10000,
 			});
+			const rawData = response.data?.data;
+			const rawStatus = typeof rawData === 'string'
+				? rawData
+				: (rawData?.status || rawData?.txn_status || rawData?.payment_status || 'pending');
+			const norm = String(rawStatus || 'pending').trim().toLowerCase();
+			let status = norm;
+			if (['success', 'completed', 'txn_success', 'state_success', 'paid'].includes(norm)) status = 'success';
+			else if (['failed', 'failure', 'declined', 'cancelled', 'canceled', 'state_failed'].includes(norm)) status = 'failed';
 			return {
 				success: true,
-				status: String(response.data?.data || 'pending').toLowerCase(),
+				status,
 				data: response.data,
 			};
 		} catch (error) {

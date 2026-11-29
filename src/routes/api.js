@@ -2099,6 +2099,8 @@ router.get('/orders/vpa-status', async (req, res) => {
 				const ordSt = String(ord?.order_status || '').toLowerCase();
 				if (txnState === 'STATE_SUCCESS' || paySt === 'success' || ['processing', 'confirmed', 'placed', 'delivered', 'picked_up', 'arrived'].includes(ordSt)) {
 					result.status = 'success';
+				} else if (txnState === 'STATE_FAILED' || txnState === 'FAILED' || paySt === 'failed' || paySt === 'failure' || ['failed', 'cancelled'].includes(ordSt)) {
+					result.status = 'failed';
 				}
 			} catch (e) {}
 		}
