@@ -1356,7 +1356,7 @@ router.post('/cart/update', async (req, res) => {
 			const rawAddrId = String(req.body.addressId || selected.id || active?.selectedAddressId || '');
 			const addressId = rawAddrId.startsWith('addr_') ? '' : rawAddrId;
 			const reqItemsSub = Array.isArray(req.body.items) ? req.body.items.reduce((s, i) => s + Number(i.price || 0) * Number(i.quantity || 1), 0) : 0;
-			const initialCoupon = String(req.body.couponCode || (req.body.autoApplyBhim !== false && reqItemsSub >= 99 ? 'BHIMNEW' : ''));
+			const initialCoupon = String(req.body.couponCode || (req.body.autoApplyBhim !== false && reqItemsSub >= 99 ? 'NAVIUPINEW' : ''));
 			cartPayload = {
 				address_nudge_check: false,
 				batch_opt_in: false,
@@ -1436,30 +1436,34 @@ router.post('/cart/update', async (req, res) => {
 		};
 		const reqItemsSubtotalForBhim = Array.isArray(req.body.items) ? req.body.items.reduce((s, i) => s + Number(i.price || 0) * Number(i.quantity || 1), 0) : 0;
 		const itemTotalForBhim = Math.max(Number(d.cart_subtotal ?? d.item_total ?? 0), reqItemsSubtotalForBhim);
-		if (String(d.coupon_applied || '').toUpperCase() === 'BHIMNEW' || String(req.body.couponCode || '').toUpperCase() === 'BHIMNEW') {
+		if (String(d.coupon_applied || '').toUpperCase() === 'NAVIUPINEW' || String(req.body.couponCode || '').toUpperCase() === 'NAVIUPINEW') {
 			bhimStatus = 'applied';
-			if (!req.body.couponCode && String(d.coupon_applied || '').toUpperCase() === 'BHIMNEW') {
+			if (!req.body.couponCode && String(d.coupon_applied || '').toUpperCase() === 'NAVIUPINEW') {
 				autoAppliedCoupon = {
-					code: 'BHIMNEW',
-					discount: Number(d.coupon_discount_total || 50),
+					code: 'NAVIUPINEW',
+					discount: Number(d.coupon_discount_total || 30),
 				};
 			}
 		} else if (result.success && tid && req.body.autoApplyBhim !== false && !req.body.couponCode && !d.coupon_applied && !d.is_coupon_applied) {
 			if (itemTotalForBhim >= 99) {
 				try {
-					const bhimRes = await SwiggyService.applyCoupon('BHIMNEW', tid, token, userId);
+					const bhimRes = await SwiggyService.applyCoupon('NAVIUPINEW', tid, token, userId, {
+						lat: cartPayload?.cartLatLong?.lat,
+						lng: cartPayload?.cartLatLong?.lng,
+						addressId: cartPayload?.address_id,
+					});
 					const d2 = bhimRes?.data?.data || {};
-					if (bhimRes.success && (d2.is_coupon_applied || d2.coupon_applied === 'BHIMNEW' || Number(d2.coupon_discount_total || 0) > 0)) {
+					if (bhimRes.success && (d2.is_coupon_applied || d2.coupon_applied === 'NAVIUPINEW' || Number(d2.coupon_discount_total || 0) > 0)) {
 						d = d2;
 						result.data = bhimRes.data;
 						bhimStatus = 'applied';
 						autoAppliedCoupon = {
-							code: d2.coupon_applied || 'BHIMNEW',
+							code: d2.coupon_applied || 'NAVIUPINEW',
 							discount: Number(d2.coupon_discount_total || 0),
 						};
 					} else {
 						bhimStatus = 'off';
-						bhimReason = bhimRes?.data?.statusMessage || bhimRes?.error?.statusMessage || 'BHIM ₹50 not available on this account';
+						bhimReason = bhimRes?.data?.statusMessage || bhimRes?.error?.statusMessage || 'NAVIUPINEW ₹30 not available on this account';
 					}
 				} catch (e) {
 					bhimStatus = 'off';
@@ -1490,8 +1494,8 @@ router.post('/cart/update', async (req, res) => {
 		const taxes = Number(d.total_tax ?? d.taxes?.GST ?? 0);
 		const packingCharges = Number(d.total_packing_charges ?? 0);
 		const rawCouponDiscount = Number(d.coupon_discount_total ?? 0);
-		const isBhimApplied = bhimStatus === 'applied' || String(d.coupon_applied || '').toUpperCase() === 'BHIMNEW';
-		const bhimExtraDeduct = (isBhimApplied && rawCouponDiscount === 0) ? 50 : 0;
+		const isBhimApplied = bhimStatus === 'applied' || String(d.coupon_applied || '').toUpperCase() === 'NAVIUPINEW';
+		const bhimExtraDeduct = (isBhimApplied && rawCouponDiscount === 0) ? 30 : 0;
 		const couponDiscount = rawCouponDiscount > 0 ? rawCouponDiscount : bhimExtraDeduct;
 		const calcOrderTotal = Math.max(0, Math.round(itemSubtotal + deliveryFee + taxes + packingCharges - couponDiscount - referralCash));
 		const baseOrderTotal = (isFreeDelivery && rawDeliveryFee > 0) ? calcOrderTotal : Math.max(0, Math.round(Number(d.order_total ?? calcOrderTotal) - bhimExtraDeduct));
@@ -1506,7 +1510,7 @@ router.post('/cart/update', async (req, res) => {
 			packingCharges,
 			couponDiscount,
 			referralCash,
-			couponApplied: d.coupon_applied || (bhimStatus === 'applied' ? 'BHIMNEW' : ''),
+			couponApplied: d.coupon_applied || (bhimStatus === 'applied' ? 'NAVIUPINEW' : ''),
 			orderTotal: baseOrderTotal,
 		} : null;
 		res.json({

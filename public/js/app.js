@@ -1939,30 +1939,30 @@ function renderCartBill(rawItemTotal) {
 	if (cTitle && cSub) {
 		if (state.cart.couponCode) {
 			cTitle.textContent = `Coupon '${state.cart.couponCode}' applied`;
-			cSub.textContent = couponDiscount > 0 ? `Saved ₹${couponDiscount} on this order` : (state.cart.couponCode === 'BHIMNEW' ? 'Pay via BHIM UPI app for ₹50 cashback/offer' : 'Applied on Swiggy');
+			cSub.textContent = couponDiscount > 0 ? `Saved ₹${couponDiscount} on this order` : (state.cart.couponCode === 'NAVIUPINEW' ? 'Pay via Navi UPI app for ₹30 off' : 'Applied on Swiggy');
 		} else if (state.cart.bhimStatus === 'off') {
 			cTitle.textContent = 'Apply coupon';
-			cSub.textContent = state.cart.bhimReason || 'BHIM ₹50 not available on this account';
+			cSub.textContent = state.cart.bhimReason || 'NAVIUPINEW ₹30 not available on this account';
 		} else {
 			cTitle.textContent = 'Apply coupon';
 			cSub.textContent = 'See offers for this restaurant';
 		}
 	}
 	if (bhimBadge) {
-		if (state.cart.couponCode === 'BHIMNEW' || state.cart.bhimStatus === 'applied') {
-			bhimBadge.textContent = 'BHIM ON ✓';
+		if (state.cart.couponCode === 'NAVIUPINEW' || state.cart.bhimStatus === 'applied') {
+			bhimBadge.textContent = 'NAVI ON ✓';
 			bhimBadge.style.background = 'rgba(22, 163, 74, 0.14)';
 			bhimBadge.style.color = '#16a34a';
 			bhimBadge.style.border = '1px solid rgba(22, 163, 74, 0.3)';
 			bhimBadge.classList.remove('hidden');
 		} else if (state.cart.bhimStatus === 'off') {
-			bhimBadge.textContent = 'BHIM OFF';
+			bhimBadge.textContent = 'NAVI OFF';
 			bhimBadge.style.background = 'rgba(239, 68, 68, 0.12)';
 			bhimBadge.style.color = '#dc2626';
 			bhimBadge.style.border = '1px solid rgba(239, 68, 68, 0.25)';
 			bhimBadge.classList.remove('hidden');
 		} else if (state.cart.bhimStatus === 'need_99') {
-			bhimBadge.textContent = 'BHIM ₹99+';
+			bhimBadge.textContent = 'NAVI ₹99+';
 			bhimBadge.style.background = 'rgba(148, 163, 184, 0.14)';
 			bhimBadge.style.color = 'var(--text-muted)';
 			bhimBadge.style.border = '1px solid rgba(148, 163, 184, 0.25)';
@@ -2019,7 +2019,7 @@ function syncCartBillWithApi(items, rawItemTotal) {
 				state.cart.bhimReason = data.bhimReason || '';
 				if (data.autoAppliedCoupon && data.autoAppliedCoupon.code && !state.cart.couponCode) {
 					state.cart.couponCode = data.autoAppliedCoupon.code;
-					state.cart.discount = Number(data.autoAppliedCoupon.discount || 50);
+					state.cart.discount = Number(data.autoAppliedCoupon.discount || 30);
 					showToast(`🎉 ${state.cart.couponCode} auto-applied! Saved ₹${state.cart.discount}`);
 					fetchCoupons();
 				}
@@ -2265,7 +2265,7 @@ async function handlePlaceOrder() {
 				lat: state.selectedAddress?.lat,
 				lng: state.selectedAddress?.lng,
 				couponCode: state.cart.couponCode,
-				couponCode: state.cart.couponCode || state.cart.liveBill?.couponApplied || (state.cart.bhimStatus === 'applied' ? 'BHIMNEW' : ''),
+				couponCode: state.cart.couponCode || state.cart.liveBill?.couponApplied || (state.cart.bhimStatus === 'applied' ? 'NAVIUPINEW' : ''),
 				paymentMethod: upiVpa ? 'UPI' : payMethod,
 				upiVpa,
 				cookingRequest: state.cart.cookingRequest || '',
