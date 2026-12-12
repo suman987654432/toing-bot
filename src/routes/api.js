@@ -1944,8 +1944,11 @@ router.post('/orders/place', async (req, res) => {
 		let cartId = String(swiggyCartData.originalCartId || swiggyCartData.cartId || swiggyCartData.cart?.id || '');
 		let swiggyOrderTotal = Number(swiggyCartData.order_total ?? 0);
 		// Step 2: Apply coupon on Swiggy if provided (or BHIMNEW if eligible) and not yet discounted/applied
-		const effectiveCoupon = String(couponCode || swiggyCartData.coupon_applied || '').trim();
-		if (effectiveCoupon && (String(swiggyCartData.coupon_applied || '').toUpperCase() !== effectiveCoupon.toUpperCase() || Number(swiggyCartData.coupon_discount_total || 0) === 0)) {
+		const effectiveCoupon = String(couponCode || swiggyCartData.coupon_applied || swiggyCartData.coupon_code || '').trim();
+		const isCouponAlreadyApplied =
+			String(swiggyCartData.coupon_applied || swiggyCartData.coupon_code || '').toUpperCase() === effectiveCoupon.toUpperCase() &&
+			Number(swiggyCartData.coupon_discount_total || 0) > 0;
+		if (effectiveCoupon && !isCouponAlreadyApplied) {
 			const couponRes = await SwiggyService.applyCoupon(effectiveCoupon, tid, token, userId, {
 				lat,
 				lng,
