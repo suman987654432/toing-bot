@@ -192,7 +192,7 @@ const initBot = (webAppUrl) => {
 				}, ],
 				[{
 					text: '💬 Support',
-					url: 'https://t.me/Shein_supportbot',
+					url: 'https://t.me/Sheinsupport2_bot',
 					style: 'primary'
 				}],
 			];
@@ -244,10 +244,7 @@ const initBot = (webAppUrl) => {
 				}
 				const liveBase = getLiveWebAppUrl();
 				const trackMiniAppUrl = `${liveBase}${liveBase.includes('?') ? '&' : '?'}track=${encodeURIComponent(orderId)}`;
-				const ofoToken = ord?.ofo_token
-					|| ord?.user_flow_info?.flow_data?.message_id
-					|| ord?.message_id
-					|| '';
+				const ofoToken = ord?.ofo_token || ord?.user_flow_info?.flow_data?.message_id || ord?.message_id || '';
 				const toingTrackUrl = `https://www.swiggy.com/toing/ofo/track/${ofoToken}`;
 				const keyboard = [
 					[{
@@ -527,10 +524,7 @@ const initBot = (webAppUrl) => {
 			adminPending.set(String(chatId), {
 				action: 'await_mass_credit_amt'
 			});
-			const text = `🎁 *MASS CREDIT (ALL USERS)*\n\n` +
-				`👥 *Total Eligible Users:* ${ids.length}\n\n` +
-				`Aap ek click me sabhi users ke wallet me paise add kar sakte hain.\n\n` +
-				`Neeche se **Quick Amount** select karein ya chat me custom amount likhein (e.g. \`25\`):`;
+			const text = `🎁 *MASS CREDIT (ALL USERS)*\n\n` + `👥 *Total Eligible Users:* ${ids.length}\n\n` + `Aap ek click me sabhi users ke wallet me paise add kar sakte hain.\n\n` + `Neeche se **Quick Amount** select karein ya chat me custom amount likhein (e.g. \`25\`):`;
 			const keyboard = [
 				[{
 					text: '➕ ₹5 Sabko',
@@ -578,11 +572,7 @@ const initBot = (webAppUrl) => {
 				action: 'await_mass_credit_confirm',
 				amt
 			});
-			const text = `⚠️ *CONFIRM MASS WALLET CREDIT*\n\n` +
-				`• *Amount per User:* ₹${amt}\n` +
-				`• *Total Users:* ${ids.length}\n` +
-				`• *Total Money Added:* ₹${totalDisbursed}\n\n` +
-				`Kya aap confirm karte hain? Sabhi users ke wallet me ₹${amt} add ho jayenge aur sabko Telegram par message chala jayega.`;
+			const text = `⚠️ *CONFIRM MASS WALLET CREDIT*\n\n` + `• *Amount per User:* ₹${amt}\n` + `• *Total Users:* ${ids.length}\n` + `• *Total Money Added:* ₹${totalDisbursed}\n\n` + `Kya aap confirm karte hain? Sabhi users ke wallet me ₹${amt} add ho jayenge aur sabko Telegram par message chala jayega.`;
 			const keyboard = [
 				[{
 					text: `✅ Confirm & Send ₹${amt} to All (${ids.length})`,
@@ -601,28 +591,27 @@ const initBot = (webAppUrl) => {
 			const amt = Math.abs(Number(rawAmt || 0));
 			adminPending.delete(String(chatId));
 			if (!amt || isNaN(amt) || amt <= 0) return;
-
 			await sendOrEdit(chatId, messageId, `⏳ *Processing Mass Credit...*\n\nDatabase me sabhi users ke wallet update ho rahe hain...`);
-
 			const res = await WalletRepo.bulkCreditAllUsers(amt, `Admin Mass Credit (₹${amt})`);
 			if (!res.success) {
 				await sendOrEdit(chatId, messageId, `❌ Failed: ${res.error}`, [
-					[{ text: '🔙 Back to Admin', callback_data: 'adm_home', style: 'primary' }]
+					[{
+						text: '🔙 Back to Admin',
+						callback_data: 'adm_home',
+						style: 'primary'
+					}]
 				]);
 				return;
 			}
-
 			const totalUsers = res.count || 0;
 			const totalDisbursed = Math.round(amt * totalUsers * 100) / 100;
-
-			await sendOrEdit(chatId, messageId, `🎉 *MASS CREDIT SUCCESSFUL!*\n\n` +
-				`• *Amount Added per User:* ₹${amt}\n` +
-				`• *Wallets Updated:* ${totalUsers}\n` +
-				`• *Total Money Added:* ₹${totalDisbursed}\n\n` +
-				`📲 *Users ko background me notification bhejna shuru ho gaya hai...*`, [
-				[{ text: '👑 Admin Panel', callback_data: 'adm_home', style: 'primary' }]
+			await sendOrEdit(chatId, messageId, `🎉 *MASS CREDIT SUCCESSFUL!*\n\n` + `• *Amount Added per User:* ₹${amt}\n` + `• *Wallets Updated:* ${totalUsers}\n` + `• *Total Money Added:* ₹${totalDisbursed}\n\n` + `📲 *Users ko background me notification bhejna shuru ho gaya hai...*`, [
+				[{
+					text: '👑 Admin Panel',
+					callback_data: 'adm_home',
+					style: 'primary'
+				}]
 			]);
-
 			// Background notification loop (rate-limited batching)
 			const targetIds = res.userIds || [];
 			if (targetIds.length > 0) {
@@ -631,7 +620,6 @@ const initBot = (webAppUrl) => {
 					let failed = 0;
 					const BATCH_SIZE = 15;
 					const notifyMsg = `🎁 *WALLET CREDITED!*\n\nAdmin ne aapke wallet me *₹${amt}* add kiye hain!\nAb aap Toing Pro se order karne ke liye apna wallet use kar sakte hain. 🚀`;
-
 					for (let i = 0; i < targetIds.length; i += BATCH_SIZE) {
 						const batch = targetIds.slice(i, i + BATCH_SIZE);
 						await Promise.all(batch.map(async (targetId) => {
@@ -663,13 +651,9 @@ const initBot = (webAppUrl) => {
 							await new Promise((r) => setTimeout(r, 550));
 						}
 					}
-
 					await tgApi('sendMessage', {
 						chat_id: chatId,
-						text: `📊 *MASS CREDIT NOTIFICATION REPORT*\n\n` +
-							`• *Total Users:* ${targetIds.length}\n` +
-							`• *Delivered:* ${sent}\n` +
-							`• *Failed/Blocked:* ${failed}`,
+						text: `📊 *MASS CREDIT NOTIFICATION REPORT*\n\n` + `• *Total Users:* ${targetIds.length}\n` + `• *Delivered:* ${sent}\n` + `• *Failed/Blocked:* ${failed}`,
 						parse_mode: 'Markdown'
 					}).catch(() => {});
 				})();
@@ -1163,7 +1147,6 @@ const initBot = (webAppUrl) => {
 			const uid = String(msg.from?.id || ctx.from?.id || '');
 			const chatId = String(msg.chat?.id || uid);
 			if (text.startsWith('/')) return;
-
 			const admPending = isAdminUser(uid) ? adminPending.get(uid) : null;
 			if (admPending && admPending.action === 'await_broadcast' && msg.message_id) {
 				adminPending.delete(uid);
@@ -1215,17 +1198,25 @@ const initBot = (webAppUrl) => {
 							text: `✅ *BROADCAST COMPLETE!*\n\n• *Total Users:* ${ids.length}\n• *Sent:* ${sent}\n• *Failed / Blocked:* ${failed}`,
 							parse_mode: 'Markdown',
 							reply_markup: {
-								inline_keyboard: [[{ text: '🔙 Admin Panel', callback_data: 'adm_home', style: 'primary' }]]
+								inline_keyboard: [
+									[{
+										text: '🔙 Admin Panel',
+										callback_data: 'adm_home',
+										style: 'primary'
+									}]
+								]
 							}
 						});
 					} catch (err) {
 						console.error('[Telegram Bot Broadcast Error]:', err.message);
-						await tgApi('sendMessage', { chat_id: chatId, text: '❌ Broadcast failed: ' + err.message }).catch(() => {});
+						await tgApi('sendMessage', {
+							chat_id: chatId,
+							text: '❌ Broadcast failed: ' + err.message
+						}).catch(() => {});
 					}
 				})();
 				return;
 			}
-
 			if (!text) return;
 			const wPending = walletPending.get(uid);
 			if (wPending && wPending.step === 'await_amount') {
