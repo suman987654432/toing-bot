@@ -753,8 +753,8 @@ const SwiggyService = {
 				const avgRating = ratingMatch ? ratingMatch[1] : (chunk.match(/\b([3-4]\.[0-9])\b/)?.[1] || '4.2');
 				// 5. Real Delivery Time (SLA) & Open/Closed Status
 				const slaMatch = chunk.match(/([0-9]{1,2}-[0-9]{1,2}\s+MINS|[0-9]{1,2}\s+MINS)/i);
-				const isServiceableP1 = chunk.includes('SERVICEABLEP\x01');
-				const isClosedExplicit = chunk.includes('SERVICEABLEP\x00') || chunk.includes('UNSERVICEABLE') || chunk.includes('Closed now') || chunk.includes('CLOSED');
+				const isServiceableP1 = /(?:SERVICEABLE|SERVICEABLE_WITH_BANNER)P[\x01-\x09]/.test(chunk);
+				const isClosedExplicit = /(?:SERVICEABLE|SERVICEABLE_WITH_BANNER)P\x00/.test(chunk) || chunk.includes('UNSERVICEABLE') || chunk.includes('Closed now') || chunk.includes('CLOSED');
 				const isOpen = Boolean(slaMatch && isServiceableP1 && !isClosedExplicit);
 				const deliveryTime = isOpen ? (slaMatch ? slaMatch[1].toLowerCase() : '25-30 mins') : '';
 				// 6. Real Distance
