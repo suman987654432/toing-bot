@@ -2917,7 +2917,9 @@ async function openOrderDetails(orderId) {
 		const trackDp = track.delivery_boy || track.de_details || {};
 		const dpName = ordDp.name || trackDp.name || '';
 		const dpPhone = ordDp.mobile || ordDp.phone || trackDp.mobile || trackDp.phone || '';
-		const dpText = dpName ? `${dpName}${dpPhone ? ' | ' + dpPhone : ''}` : (status === 'DELIVERED' ? 'Delivered' : 'Assigning partner...');
+		const rxPhone = track.restaurant_phone || ord.restaurant_phone || '';
+		const dpPhoneLink = dpPhone ? `<a href="tel:${dpPhone}" style="color:#10b981; text-decoration:none; font-weight:800;">📞 ${dpPhone}</a>` : '';
+		const dpText = dpName ? `${dpName}${dpPhone ? ' | ' + dpPhoneLink : ''}` : (dpPhone ? dpPhoneLink : (status === 'DELIVERED' ? 'Delivered' : 'Assigning partner...'));
 		// Tracking link
 		const ofoToken = ord.ofo_token || ord.message_id || track.user_flow_info?.flow_data?.message_id || data.ofo_token || '';
 		const trackUrl = ord.ofo_tracking_url || data.ofo_tracking_url || `https://www.swiggy.com/toing/ofo/track/${ofoToken}`;
@@ -2980,6 +2982,10 @@ async function openOrderDetails(orderId) {
           <span style="color:var(--text-muted); font-weight:600;">Delivery Partner</span>
           <span style="font-weight:700; text-align:right;">${dpText}</span>
         </div>
+        ${rxPhone ? `<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; font-size:13px;">
+          <span style="color:var(--text-muted); font-weight:600;">Restaurant Contact</span>
+          <span style="font-weight:700; text-align:right;"><a href="tel:${rxPhone}" style="color:#ea580c; text-decoration:none; font-weight:800;">📞 ${rxPhone}</a></span>
+        </div>` : ''}
         ${statusMsg ? `<div style="margin-top:8px; background:rgba(99,102,241,0.1); color:var(--primary); padding:8px 10px; border-radius:8px; font-size:12px; font-weight:600;">🛵 ${statusMsg}</div>` : ''}
       </div>
 
