@@ -2019,9 +2019,12 @@ function syncCartBillWithApi(items, rawItemTotal) {
 				state.cart.bhimReason = data.bhimReason || '';
 				if (data.autoAppliedCoupon && data.autoAppliedCoupon.code && !state.cart.couponCode) {
 					state.cart.couponCode = data.autoAppliedCoupon.code;
-					state.cart.discount = Number(data.autoAppliedCoupon.discount || 30);
+					state.cart.discount = Number(data.autoAppliedCoupon.discount || 0);
 					showToast(`🎉 ${state.cart.couponCode} auto-applied! Saved ₹${state.cart.discount}`);
 					fetchCoupons();
+				} else if ((data.bhimStatus === 'off' || data.bhimStatus === 'need_99') && String(state.cart.couponCode || '').toUpperCase() === 'NAVIUPINEW' && Number(data.bill.couponDiscount || 0) === 0) {
+					state.cart.couponCode = '';
+					state.cart.discount = 0;
 				}
 				renderCartBill(rawItemTotal);
 			} else if (data && data.error) {
