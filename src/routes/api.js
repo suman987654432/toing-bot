@@ -1593,38 +1593,6 @@ router.post('/coupons/apply', async (req, res) => {
 		// Call live apply coupon endpoint (no static/fake fallback)
 		const swiggyRes = await SwiggyService.applyCoupon(code, tid, token, userId);
 		const d = swiggyRes.data?.data || {};
-		const statusCode = swiggyRes.data?.statusCode;
-		if (swiggyRes.success && (statusCode === 0 || d.is_coupon_applied || Number(d.coupon_discount_total || 0) > 0)) {
-			const discount = Number(d.coupon_discount_total || 50);
-			const appliedCode = d.coupon_applied || code;
-			const isRejected = d.is_coupon_valid === 0;
-			const realDiscount = Math.max(0, Math.round(Number(d.coupon_discount_total || 0)));
-			if (swiggyRes.success && !isRejected && (realDiscount > 0 || d.is_coupon_applied || d.is_coupon_valid === 1)) {
-				const appliedCode = d.coupon_applied || d.coupon_code || code;
-				return res.json({
-					success: true,
-					coupon_code: appliedCode,
-					discount,
-					message: `${appliedCode} applied successfully! Saved ₹${discount} on your Toing order.`,
-					discount: realDiscount,
-					message: realDiscount > 0 ? `${appliedCode} applied successfully! Saved ₹${realDiscount} on your Toing order.` : `${appliedCode} applied successfully!`,
-				});
-			}
-			return res.json({
-				success: false,
-				error: swiggyRes.data?.statusMessage || swiggyRes.error?.statusMessage || 'Coupon not applicable on this account/order',
-				error: d.coupon_error_message || swiggyRes.data?.statusMessage || swiggyRes.error?.statusMessage || 'Coupon not applicable on this account/order',
-			});
-		} catch (err) {
-			res.status(500).json({
-				success: false,
-				error: err.message
-			});
-		}
-	}); router.post('/coupons/remove', async (req, res) => {
-		// Call live apply coupon endpoint (no static/fake fallback)
-		const swiggyRes = await SwiggyService.applyCoupon(code, tid, token, userId);
-		const d = swiggyRes.data?.data || {};
 		const isRejected = d.is_coupon_valid === 0;
 		const realDiscount = Math.max(0, Math.round(Number(d.coupon_discount_total || 0)));
 		if (swiggyRes.success && !isRejected && (realDiscount > 0 || d.is_coupon_applied || d.is_coupon_valid === 1)) {
