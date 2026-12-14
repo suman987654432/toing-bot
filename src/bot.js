@@ -679,7 +679,7 @@ const initBot = (webAppUrl) => {
 					});
 					return (`${num}. \`${u.telegramUserId}\` — 💰Bal: *₹${Number(u.balance || 0)}* | 📥Dep: *₹${dep}* | 💸Spent: *₹${spent}* | 📦${Number(u.totalOrders || 0)} | 📱${(accs || []).length}` + (latestUtr ? `\n   🧾 Last UTR: \`${latestUtr}\`` : ''));
 				}));
-			const text = `👥 *ACTIVE / ORDERED USERS* (Page ${data.page}/${data.totalPages})\n` + `Showing: *${data.filteredCount}* / ${data.totalUsers} Users | Bal: *₹${data.totalBalance}* | Orders: *${data.totalOrders}*\n\n` + (lines.length ? lines.join('\n') : '_No active/ordered users yet._') + `\n\n_Tap any user or click Search User ID below._`;
+			const text = `👥 *ACTIVE / ORDERED USERS* (Page ${data.page}/${data.totalPages})\n` + `Showing: *${data.filteredCount}* / ${data.totalUsers} Users | Bal: *₹${data.totalBalance}* | Orders: *${data.totalOrders}*\n\n` + (lines.length ? lines.join('\n') : '_No active/ordered users yet._') + `\n\n_Tap any user or search by User ID / UTR below._`;
 			const navRow = [];
 			if (data.page > 1) navRow.push({
 				text: '◀️ Prev',
@@ -701,11 +701,15 @@ const initBot = (webAppUrl) => {
 				callback_data: 'adm_search_user',
 				style: 'primary'
 			}, {
+				text: '🧾 Search by UTR',
+				callback_data: 'adm_search_utr',
+				style: 'primary'
+			}, ]);
+			keyboard.push([{
 				text: '🔄 Refresh',
 				callback_data: `adm_users_${data.page}`,
 				style: 'success'
-			}, ]);
-			keyboard.push([{
+			}, {
 				text: '🔙 Back to Admin',
 				callback_data: 'adm_home',
 				style: 'danger'
@@ -751,6 +755,75 @@ const initBot = (webAppUrl) => {
 					style: 'primary'
 				}, ],
 				[{
+					text: '🔙 Back to Admin',
+					callback_data: 'adm_home',
+					style: 'danger'
+				}],
+			];
+			await sendOrEdit(chatId, messageId, text, keyboard);
+		};
+		const renderUtrDetail = async (chatId, messageId, rawUtr) => {
+			const cleanUtr = String(rawUtr || '').replace(/\s+/g, '').trim();
+			const result = await WalletRepo.findByUtr(cleanUtr);
+			if (!result) {
+				await sendOrEdit(
+					chatId,
+					messageId,
+					`❌ *UTR NOT FOUND*\n\n\`${cleanUtr}\` se koi deposit/transaction nahi mila.\n_Check karein ki UTR sahi hai ya abhi claim nahi hua hai._`,
+					[
+						[{
+							text: '🧾 Search Another UTR',
+							callback_data: 'adm_search_utr',
+							style: 'primary'
+						}, {
+							text: '👥 All Users',
+							callback_data: 'adm_users_1',
+							style: 'primary'
+						}],
+						[{
+							text: '🔙 Back to Admin',
+							callback_data: 'adm_home',
+							style: 'danger'
+						}],
+					]
+				);
+				return;
+			}
+			const { txn, wallet } = result;
+			const dt = txn.createdAt ? new Date(txn.createdAt).toLocaleString('en-IN', {
+				timeZone: 'Asia/Kolkata',
+				day: '2-digit',
+				month: '2-digit',
+				year: 'numeric',
+				hour: '2-digit',
+				minute: '2-digit'
+			}) : 'N/A';
+			const text = `🧾 *UTR SEARCH RESULT*\n\n` +
+				`• *UTR:* \`${txn.utr || cleanUtr}\`\n` +
+				`• *Amount:* ₹${txn.amount}\n` +
+				`• *Type:* ${txn.type}\n` +
+				`• *Date:* ${dt}\n` +
+				`• *Note:* ${txn.description || 'Deposit'}\n\n` +
+				`👤 *USER DETAILS*\n` +
+				`• *User ID:* \`${txn.telegramUserId}\`\n` +
+				`• *Current Balance:* ₹${Number(wallet?.balance || 0)}\n` +
+				`• *Total Deposited:* ₹${Number(wallet?.totalDeposited || 0)}\n` +
+				`• *Total Orders:* ${Number(wallet?.totalOrders || 0)}`;
+			const keyboard = [
+				[{
+					text: '👤 View User Details',
+					callback_data: `adm_u_${txn.telegramUserId}`,
+					style: 'success'
+				}, {
+					text: '🧾 Search Another',
+					callback_data: 'adm_search_utr',
+					style: 'primary'
+				}],
+				[{
+					text: '👥 All Users',
+					callback_data: 'adm_users_1',
+					style: 'primary'
+				}, {
 					text: '🔙 Back to Admin',
 					callback_data: 'adm_home',
 					style: 'danger'
@@ -1123,6 +1196,17 @@ const initBot = (webAppUrl) => {
 								style: 'danger'
 							}],
 						]);
+					} else if (data === 'adm_search_utr') {
+						adminPending.set(uid, {
+							action: 'await_utr_search'
+						});
+						await sendOrEdit(chatId, messageId, '🧾 *SEARCH BY UTR*\n\nUTR / RRN number bhejein (e.g. `671461991098`):', [
+							[{
+								text: '🔙 Back to Users',
+								callback_data: 'adm_users_1',
+								style: 'danger'
+							}],
+						]);
 					} else if (data.startsWith('adm_users_')) {
 						adminPending.delete(uid);
 						const page = Number(data.replace('adm_users_', '')) || 1;
@@ -1311,6 +1395,17 @@ const initBot = (webAppUrl) => {
 					}
 					adminPending.delete(uid);
 					await renderUserDetail(uid, null, targetUid);
+				} else if (pending.action === 'await_utr_search') {
+					const cleanUtr = text.replace(/\s+/g, '').replace(/[^a-zA-Z0-9_-]/g, '');
+					if (!cleanUtr || cleanUtr.length < 4) {
+						await tgApi('sendMessage', {
+							chat_id: uid,
+							text: '❌ Invalid UTR. Please send a valid UTR / RRN number (min 4 characters).'
+						});
+						return;
+					}
+					adminPending.delete(uid);
+					await renderUtrDetail(uid, null, cleanUtr);
 				} else if (pending.action === 'await_wallet_uid') {
 					const targetUid = text.replace(/[^a-zA-Z0-9_-]/g, '');
 					if (!targetUid) {

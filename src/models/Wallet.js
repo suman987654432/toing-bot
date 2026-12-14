@@ -115,6 +115,43 @@ const WalletRepo = {
     return claimedUtrs.has(cleanUtr);
   },
 
+  async findByUtr(utr) {
+    const cleanUtr = String(utr || '').replace(/\s+/g, '').trim();
+    if (!cleanUtr) return null;
+    if (mongoose.connection.readyState === 1) {
+      let txn = await WalletTxnModel.findOne({ utr: cleanUtr }).lean();
+      if (!txn) {
+        const escaped = cleanUtr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(escaped, 'i');
+        txn = await WalletTxnModel.findOne({
+          type: 'CREDIT',
+          $or: [{ utr: re }, { description: re }],
+        })
+          .sort({ createdAt: -1 })
+          .lean();
+      }
+      if (!txn) return null;
+      const wallet = await this.getWallet(txn.telegramUserId);
+      return {
+        txn,
+        wallet: wallet?.toObject ? wallet.toObject() : wallet,
+      };
+    }
+
+    const lower = cleanUtr.toLowerCase();
+    const txn =
+      memTxns.find((t) => String(t.utr || '').trim() === cleanUtr) ||
+      memTxns.find(
+        (t) =>
+          t.type === 'CREDIT' &&
+          (String(t.utr || '').toLowerCase().includes(lower) ||
+            String(t.description || '').toLowerCase().includes(lower))
+      );
+    if (!txn) return null;
+    const wallet = await this.getWallet(txn.telegramUserId);
+    return { txn, wallet };
+  },
+
   async creditByUtr(tgUserId, amount, utr, description = 'BharatPe Wallet Recharge') {
     const uid = normUid(tgUserId);
     const amt = Number(amount || 0);
