@@ -4176,37 +4176,19 @@ button:disabled {
           </div>
         </div>
 
-        <div id="walletAmountStep">
-          <div id="walletMinDepPrompt" style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">Select Recharge Amount (Min ₹15)</div>
-          <div id="walletQuickChips" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-            <button type="button" class="acc-chip active" onclick="setRechargeAmount(15)">₹15</button>
-            <button type="button" class="acc-chip" onclick="setRechargeAmount(30)">₹30</button>
-            <button type="button" class="acc-chip" onclick="setRechargeAmount(60)">₹60</button>
-            <button type="button" class="acc-chip" onclick="setRechargeAmount(150)">₹150</button>
+        <div id="walletAmountStep" style="text-align:center; background:rgba(99,102,241,0.08); border:1px solid rgba(99,102,241,0.28); border-radius:14px; padding:16px 14px;">
+          <div style="font-size:26px; margin-bottom:6px;">🤖</div>
+          <div style="font-size:14px; font-weight:800; color:var(--text-main); margin-bottom:6px;">Deposit Only via Telegram Bot</div>
+          <div style="font-size:12px; color:var(--text-muted); line-height:1.5; margin-bottom:12px;">
+            Mini App me QR deposit band kar diya gaya hai taaki aapka paisa hamesha aapki real Telegram ID me hi credit ho.<br/>
+            Bot chat me jaakar <strong>👛 Wallet → 💰 DEPOSIT</strong> par tap karein.
           </div>
-          <input type="number" id="inputRechargeAmount" class="modal-input" min="1" value="15" placeholder="Enter amount" />
-          <button class="btn-primary" id="btnInitBharatPe" onclick="initBharatPeRecharge()">Generate BharatPe QR</button>
+          <button type="button" class="btn-primary" onclick="if(window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.close){ window.Telegram.WebApp.close(); } else { closeWalletModal(); }">Back to Telegram Bot</button>
+          <div id="walletMinDepPrompt" class="hidden"></div>
+          <input type="number" id="inputRechargeAmount" class="hidden" value="15" />
         </div>
 
-        <div id="walletQrStep" class="hidden" style="text-align:center;">
-          <div style="font-size:13px; font-weight:700; margin-bottom:2px;">Pay exact <span id="qrPayAmountText" style="color:var(--primary);">₹15</span> via any UPI App</div>
-          <div style="font-size:11px; color:var(--text-muted); margin-bottom:8px;">Enter the exact amount above in your UPI app for instant auto-verification</div>
-          <div style="background:#fff; padding:10px; border-radius:12px; display:inline-block; border:1px solid var(--border-color); margin-bottom:10px;">
-            <img id="bharatPeQrImg" src="" alt="BharatPe QR" style="width:190px; height:190px; display:block;" />
-          </div>
-          <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:8px;">
-            <button type="button" id="bharatPeCopyUpiBtn" class="btn-secondary" style="width:100%; font-size:12px; padding:8px 12px;" onclick="copyBharatPeUpiId()">📋 Copy UPI ID</button>
-          </div>
-          <div id="bharatPePollStatus" class="skeleton-spinner-row" style="padding:8px 0;">
-            <div class="mini-spinner"></div>
-            <span>Waiting for BharatPe auto-verification...</span>
-          </div>
-          <div style="display:flex; gap:6px; margin-top:8px;">
-            <input type="text" id="inputManualUtr" class="modal-input" style="margin-bottom:0; flex:1; font-size:12.5px;" placeholder="Optional: 12-digit UTR" autocomplete="off" />
-            <button class="btn-primary" id="btnVerifyBharatPe" style="width:auto; padding:0 14px; font-size:12.5px;" onclick="verifyBharatPeRecharge(false)">Verify</button>
-          </div>
-          <button class="btn-secondary" style="width:100%; margin-top:8px;" onclick="resetWalletModalStep()">Change Amount</button>
-        </div>
+        <div id="walletQrStep" class="hidden"></div>
 
         <div id="walletTxnsWrap" style="margin-top:14px; border-top:1px solid var(--border-color); padding-top:10px; max-height:140px; overflow-y:auto;">
           <div style="font-size:11px; font-weight:800; color:var(--text-muted); margin-bottom:6px;">RECENT TRANSACTIONS</div>

@@ -24,6 +24,20 @@ function tgConfirm(message) {
 function getTelegramUserId() {
 	const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
 	if (tgUser && tgUser.id) return String(tgUser.id);
+	try {
+		const raw = window.Telegram?.WebApp?.initData || '';
+		const hashParams = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
+		const searchParams = new URLSearchParams(window.location.search || '');
+		const tgWebAppData = raw || hashParams.get('tgWebAppData') || searchParams.get('tgWebAppData') || '';
+		if (tgWebAppData) {
+			const dataParams = new URLSearchParams(tgWebAppData);
+			const userStr = dataParams.get('user');
+			if (userStr) {
+				const parsed = JSON.parse(userStr);
+				if (parsed && parsed.id) return String(parsed.id);
+			}
+		}
+	} catch (e) {}
 	let localId = localStorage.getItem('toing_client_id');
 	if (!localId) {
 		localId = 'web_' + Math.random().toString(36).slice(2, 12);

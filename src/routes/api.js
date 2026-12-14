@@ -2377,135 +2377,17 @@ router.post('/admin/wallet/mass-credit', async (req, res) => {
 	}
 });
 router.post('/wallet/recharge/init', async (req, res) => {
-	try {
-		const tgUserId = getTgUserId(req);
-		const cfg = await SettingsRepo.get();
-		const minDeposit = cfg.minDeposit;
-		const amount = Math.round(Number(req.body.amount || 0));
-		if (!amount || amount < minDeposit) {
-			return res.status(400).json({
-				success: false,
-				error: `Minimum deposit is ₹${minDeposit}`,
-			});
-		}
-		const refId = 'TOING' + Date.now().toString().slice(-8);
-		const {
-			upiUri,
-			qrUrl,
-			upiId
-		} = BharatPeService.buildUpiPayment(amount, refId);
-		if (!upiUri) {
-			return res.status(500).json({
-				success: false,
-				error: 'BharatPe UPI ID is not configured on server.',
-			});
-		}
-		pendingRecharges.set(refId, {
-			tgUserId,
-			amount,
-			createdAt: Date.now(),
-		});
-		res.json({
-			success: true,
-			refId,
-			amount,
-			upiId,
-			upiUri,
-			qrUrl,
-			minDeposit,
-		});
-	} catch (err) {
-		res.status(500).json({
-			success: false,
-			error: err.message
-		});
-	}
+	return res.status(403).json({
+		success: false,
+		error: 'Wallet deposits are only accepted via Telegram Bot. Please open the bot and tap 👛 Wallet → 💰 DEPOSIT.',
+	});
 });
 router.post('/wallet/recharge/verify', async (req, res) => {
-	try {
-		const tgUserId = getTgUserId(req);
-		const {
-			refId,
-			utr
-		} = req.body;
-		const cleanUtr = String(utr || '').replace(/\s+/g, '').trim();
-		const session = refId ? pendingRecharges.get(refId) : null;
-		const bpRes = await BharatPeService.fetchTransactions(2);
-		if (!bpRes.success) {
-			return res.status(502).json({
-				success: false,
-				verified: false,
-				error: bpRes.error || 'Could not reach BharatPe Merchant API',
-			});
-		}
-		const txns = bpRes.transactions || [];
-		let matched = null;
-		if (cleanUtr) {
-			// Manual UTR match against BharatPe live transactions
-			matched = txns.find((t) => String(t.bankReferenceNo || '').trim() === cleanUtr && t.status === 'SUCCESS' && t.type === 'PAYMENT_RECV');
-			if (!matched) {
-				return res.json({
-					success: true,
-					verified: false,
-					message: 'UTR not found yet in BharatPe transactions. Please wait a few seconds and retry.',
-				});
-			}
-			if (Number(matched.amount) < (await SettingsRepo.get()).minDeposit) {
-				const minDep = (await SettingsRepo.get()).minDeposit;
-				return res.status(400).json({
-					success: false,
-					verified: false,
-					error: `Minimum deposit is ₹${minDep}. This transaction is only ₹${matched.amount}.`,
-				});
-			}
-		} else if (session && session.tgUserId === tgUserId) {
-			// Auto-match latest unclaimed SUCCESS transaction matching amount & after session start
-			for (const t of txns) {
-				if (t.status === 'SUCCESS' && t.type === 'PAYMENT_RECV' && Number(t.amount) === Number(session.amount) && Number(t.paymentTimestamp || 0) >= session.createdAt - 15000) {
-					const already = await WalletRepo.isUtrClaimed(t.bankReferenceNo);
-					if (!already) {
-						matched = t;
-						break;
-					}
-				}
-			}
-		} else {
-			return res.status(400).json({
-				success: false,
-				verified: false,
-				error: 'Recharge session expired. Please enter UTR or generate a new QR.',
-			});
-		}
-		if (!matched) {
-			return res.json({
-				success: true,
-				verified: false,
-				message: 'Waiting for payment confirmation...',
-			});
-		}
-		const creditRes = await WalletRepo.creditByUtr(tgUserId, Number(matched.amount), String(matched.bankReferenceNo), `BharatPe QR Recharge (UTR: ${matched.bankReferenceNo})`);
-		if (!creditRes.success) {
-			return res.status(400).json({
-				success: false,
-				verified: false,
-				error: creditRes.error,
-			});
-		}
-		if (refId) pendingRecharges.delete(refId);
-		res.json({
-			success: true,
-			verified: true,
-			creditedAmount: Number(matched.amount),
-			balance: creditRes.balance,
-			utr: String(matched.bankReferenceNo),
-			message: `₹${matched.amount} added to your wallet!`,
-		});
-	} catch (err) {
-		res.status(500).json({
-			success: false,
-			error: err.message
-		});
-	}
+	return res.status(403).json({
+		success: false,
+		verified: false,
+		error: 'Wallet deposits are only accepted via Telegram Bot. Please open the bot and tap 👛 Wallet → 💰 DEPOSIT.',
+	});
 });
 // Safe external-browser UPI launcher for Telegram Mini App WebView
 router.get('/upi-launch', (req, res) => {
