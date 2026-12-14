@@ -1354,10 +1354,41 @@ const initBot = (webAppUrl) => {
 				console.error('[Telegram Bot Admin Input Error]:', err.message);
 			}
 		});
-		if (typeof bot.startPolling === 'function') {
-			bot.startPolling().catch((err) => {
-				console.error('[Telegram Bot] Polling error:', err.message);
+		if (typeof bot.catch === 'function') {
+			bot.catch((err) => {
+				console.error('[Telegram Bot] Update handler error:', err?.message || err);
 			});
+		}
+		if (typeof bot.startPolling === 'function') {
+			let stopping = false;
+			const stopHandler = () => {
+				stopping = true;
+				try {
+					if (typeof bot.stop === 'function') bot.stop();
+				} catch (e) {}
+			};
+			process.once('SIGTERM', stopHandler);
+			process.once('SIGINT', stopHandler);
+
+			const runPollingWithRetry = async () => {
+				while (!stopping) {
+					try {
+						console.log('[Telegram Bot] Starting polling loop...');
+						await bot.startPolling();
+						if (stopping) break;
+						console.warn('[Telegram Bot] Polling loop ended unexpectedly. Restarting in 3s...');
+						await new Promise((r) => setTimeout(r, 3000));
+					} catch (err) {
+						if (stopping) break;
+						const msg = String(err?.message || err || '');
+						const isConflict = /409|conflict/i.test(msg);
+						const waitMs = isConflict ? 8000 : 5000;
+						console.error(`[Telegram Bot] Polling error (${isConflict ? '409 Conflict — retrying after old instance stops' : 'retrying'}):`, msg);
+						await new Promise((r) => setTimeout(r, waitMs));
+					}
+				}
+			};
+			runPollingWithRetry();
 		}
 		console.log('[Telegram Bot] Bot is online and listening for messages!');
 		return bot;
