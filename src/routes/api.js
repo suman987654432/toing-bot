@@ -892,6 +892,7 @@ router.post('/addresses/add-link', async (req, res) => {
 		}
 		// 2. If Swiggy onelink / short URL, follow redirect or resolve share link
 		if (!lat && /^https?:\/\//i.test(rawInput)) {
+			let shareErr = '';
 			try {
 				const r = await axios.get(rawInput, {
 					maxRedirects: 5,
@@ -918,9 +919,8 @@ router.post('/addresses/add-link', async (req, res) => {
 				const htmlStr = typeof r.data === 'string' ? r.data : '';
 				const decodedHtml = htmlStr.replace(/%2F/gi, '/').replace(/%3A/gi, ':').replace(/%3F/gi, '?').replace(/%3D/gi, '=').replace(/%26/gi, '&');
 				const ofoMatch = decodedFinalUrl.match(/swiggy\.com\/ofo\/address\/([^\/\\?&]+)\/([^\/\\?&#\s]+)/i) || decodedHtml.match(/swiggy\.com\/ofo\/address\/([^\/\\?&]+)\/([^\/\\?&#\s"'<>]+)/i);
-				let shareErr = '';
 				if (ofoMatch) {
-					if (!resolvedName) resolvedName = decodeURIComponent(ofoMatch[1]).trim();
+					const slugName = decodeURIComponent(ofoMatch[1]).trim();
 					const swShare = await SwiggyService.resolveShareAddress(ofoMatch[2], resolvedUid, `https://www.swiggy.com/ofo/address/${ofoMatch[1]}/${ofoMatch[2]}?pushScreen=true`, active.tid, active.token);
 					if (swShare.success && swShare.address) {
 						const a = swShare.address;
@@ -931,10 +931,12 @@ router.post('/addresses/add-link', async (req, res) => {
 						resolvedArea = a.area;
 						resolvedCity = a.city;
 						resolvedPincode = a.pincode;
-						if (!resolvedName && a.name) resolvedName = a.name;
-						if (a.phone) resolvedPhone = a.phone;
+						if (a.name) resolvedName = a.name;
+						else if (!resolvedName && slugName && slugName.toLowerCase() !== 'user') resolvedName = slugName;
+						if (a.phone) resolvedPhone = String(a.phone).replace(/\D/g, '').slice(-10);
 						if (a.tag) resolvedTag = a.tag;
 					} else {
+						if (!resolvedName && slugName && slugName.toLowerCase() !== 'user') resolvedName = slugName;
 						shareErr = swShare.error || 'Failed to resolve share link';
 					}
 				}
@@ -985,19 +987,23 @@ router.post('/addresses/add-link', async (req, res) => {
 			}, active.tid, active.token, resolvedUid);
 			if (swAdd.success && swAdd.addressId) swiggyAddrId = swAdd.addressId;
 		}
+		const finalReceiverPhone = String(resolvedPhone || active.phone || '').replace(/\D/g, '').slice(-10) || String(active.phone || '');
 		const newAddress = {
 			id: swiggyAddrId || ('addr_' + Date.now()),
 			name: resolvedName || active.userName || 'Delivery User',
-			phone: `+91 ${active.phone}`,
+			phone: `+91 ${finalReceiverPhone}`,
+			mobile: finalReceiverPhone,
 			address_line1: displayAddress,
 			address_line2: '',
 			address: displayAddress,
 			area: resolvedArea,
 			city: userCity,
+			pincode: resolvedPincode || '',
 			lat: finalLat,
 			lng: finalLng,
-			tag: 'OTHER',
-			isAccountAddress: true,
+			tag: resolvedTag || 'OTHER',
+			isAccountAddress: false,
+			isUserSaved: true,
 			addedAt: Date.now(),
 		};
 		await AccountRepo.addAddress(active._id, newAddress);
