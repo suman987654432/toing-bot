@@ -1382,6 +1382,8 @@ const initBot = (webAppUrl) => {
 			let checked = 0;
 			const failed = [];
 			const offerLines = [];
+			const naviOnJson = [];
+			const fcActiveJson = [];
 			const BATCH_SIZE = 5;
 			for (let i = 0; i < entries.length; i += BATCH_SIZE) {
 				const batch = entries.slice(i, i + BATCH_SIZE);
@@ -1465,6 +1467,15 @@ const initBot = (webAppUrl) => {
 						}
 						const makeActive = setFirstActive;
 						if (makeActive) setFirstActive = false;
+						const sessionObj = {
+							mobile: phone,
+							name: userName,
+							token,
+							sid,
+							tid,
+							deviceId,
+							customerId,
+						};
 						await AccountRepo.saveOrUpdate({
 							telegramUserId: uid,
 							phone,
@@ -1473,23 +1484,21 @@ const initBot = (webAppUrl) => {
 							userId: customerId,
 							userName,
 							isActive: makeActive,
-							rawSession: {
-								mobile: phone,
-								name: userName,
-								token,
-								sid,
-								tid,
-								deviceId,
-								customerId,
-							},
+							rawSession: sessionObj,
 						});
 						liveCount++;
 						const d = upd?.data?.data || {};
 						if (d.order_total !== undefined) {
 							const hasNavi = Number(d.coupon_discount_total || 0) > 0 && d.is_coupon_valid !== 0;
 							const fcAmt = Math.max(0, Math.round(Number(d.trade_discount_reward_amount || 0)));
-							if (hasNavi) naviCount++;
-							if (fcAmt > 0) fcCount++;
+							if (hasNavi) {
+								naviCount++;
+								naviOnJson.push(sessionObj);
+							}
+							if (fcAmt > 0) {
+								fcCount++;
+								fcActiveJson.push(sessionObj);
+							}
 							offerLines.push(`${phone} | NAVI: ${hasNavi ? 'ON (-₹' + Math.round(Number(d.coupon_discount_total)) + ')' : 'OFF'} | FC: ₹${fcAmt}`);
 						} else {
 							offerLines.push(`${phone} | NAVI: UNKNOWN | FC: UNKNOWN`);
@@ -1533,6 +1542,24 @@ const initBot = (webAppUrl) => {
 					offerLines.join('\n'),
 					`📊 OFFER CHECK REPORT (${liveCount} LIVE | NAVI: ${naviCount} | FC: ${fcCount})`,
 					'text/plain'
+				);
+			}
+			if (naviOnJson.length > 0) {
+				await tgSendDocument(
+					chatId,
+					`NAVI_ON_${naviOnJson.length}_SESSIONS.json`,
+					JSON.stringify(naviOnJson, null, 2),
+					`🎟 NAVI ON — ${naviOnJson.length} ACCOUNTS`,
+					'application/json'
+				);
+			}
+			if (fcActiveJson.length > 0) {
+				await tgSendDocument(
+					chatId,
+					`FC_ACTIVE_${fcActiveJson.length}_SESSIONS.json`,
+					JSON.stringify(fcActiveJson, null, 2),
+					`⚡ FC ACTIVE — ${fcActiveJson.length} ACCOUNTS`,
+					'application/json'
 				);
 			}
 			if (failed.length > 0) {
