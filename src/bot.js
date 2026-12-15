@@ -428,10 +428,7 @@ const initBot = (webAppUrl) => {
 				BulkAccessRepo.listActive(),
 			]);
 			adminPending.delete(String(chatId));
-			const text = `🔐 *BULK LOGIN LIMITS*\n\n` +
-				`• *Default Limit (All Users):* ${cfg.defaultBulkLimit} JSON / file\n` +
-				`• *Active Custom Users:* ${activeList.length}\n\n` +
-				`Neeche se setting choose karein:`;
+			const text = `🔐 *BULK LOGIN LIMITS*\n\n` + `• *Default Limit (All Users):* ${cfg.defaultBulkLimit} JSON / file\n` + `• *Active Custom Users:* ${activeList.length}\n\n` + `Neeche se setting choose karein:`;
 			const keyboard = [
 				[{
 					text: `✏️ Set Default Limit (${cfg.defaultBulkLimit})`,
@@ -461,13 +458,8 @@ const initBot = (webAppUrl) => {
 				action: 'await_bulk_plan',
 				targetUid
 			});
-			const curLine = cur.isCustom
-				? `${cur.maxJson} JSON (Remaining: ${cur.remaining} • ${formatRemaining(cur.expiresAt)})`
-				: `${cur.maxJson} JSON (Default)`;
-			const text = `✅ *GRANT BULK LOGIN ACCESS*\n\n` +
-				`👤 *User ID:* \`${targetUid}\`\n` +
-				`📊 *Current:* ${curLine}\n\n` +
-				`Preset chunein **YA** chat me \`<days> <maxJson>\` bhejein (e.g. \`1 50\` = 1 day, 50 JSON):`;
+			const curLine = cur.isCustom ? `${cur.maxJson} JSON (Remaining: ${cur.remaining} • ${formatRemaining(cur.expiresAt)})` : `${cur.maxJson} JSON (Default)`;
+			const text = `✅ *GRANT BULK LOGIN ACCESS*\n\n` + `👤 *User ID:* \`${targetUid}\`\n` + `📊 *Current:* ${curLine}\n\n` + `Preset chunein **YA** chat me \`<days> <maxJson>\` bhejein (e.g. \`1 50\` = 1 day, 50 JSON):`;
 			const keyboard = [
 				[{
 					text: '1 Day / 50 JSON',
@@ -504,19 +496,25 @@ const initBot = (webAppUrl) => {
 			const list = await BulkAccessRepo.listActive();
 			if (!list.length) {
 				await sendOrEdit(chatId, messageId, `📋 *ACTIVE BULK ACCESS USERS*\n\nKoi custom access user abhi active nahi hai.`, [
-					[{ text: '🔙 Back', callback_data: 'adm_bulk_home', style: 'primary' }]
+					[{
+						text: '🔙 Back',
+						callback_data: 'adm_bulk_home',
+						style: 'primary'
+					}]
 				]);
 				return;
 			}
-			const lines = list.slice(0, 15).map((u, idx) =>
-				`${idx + 1}. \`${u.telegramUserId}\` — *${u.maxJson} JSON* (Used: ${u.usedCount || 0}) • ${formatRemaining(u.expiresAt)}`
-			);
+			const lines = list.slice(0, 15).map((u, idx) => `${idx + 1}. \`${u.telegramUserId}\` — *${u.maxJson} JSON* (Used: ${u.usedCount || 0}) • ${formatRemaining(u.expiresAt)}`);
 			const rows = list.slice(0, 10).map((u) => [{
 				text: `⚙️ ${u.telegramUserId} (${u.maxJson} • ${formatRemaining(u.expiresAt)})`,
 				callback_data: `adm_blk_usr_${u.telegramUserId}`,
 				style: 'primary'
 			}]);
-			rows.push([{ text: '🔙 Back', callback_data: 'adm_bulk_home', style: 'danger' }]);
+			rows.push([{
+				text: '🔙 Back',
+				callback_data: 'adm_bulk_home',
+				style: 'danger'
+			}]);
 			await sendOrEdit(chatId, messageId, `📋 *ACTIVE BULK ACCESS USERS (${list.length})*\n\n${lines.join('\n')}`, rows);
 		};
 		const executeBulkGrant = async (chatId, messageId, targetUid, days, maxJson) => {
@@ -532,10 +530,14 @@ const initBot = (webAppUrl) => {
 			}
 			await BulkAccessRepo.grant(targetUid, d, m);
 			adminPending.delete(String(chatId));
-			await sendOrEdit(chatId, messageId,
-				`✅ *Bulk Login Access Granted!*\n\n• *User ID:* \`${targetUid}\`\n• *Limit:* ${m} JSON\n• *Validity:* ${d} Day${d > 1 ? 's' : ''}`,
-				[[{ text: '🔐 Back to Bulk Limits', callback_data: 'adm_bulk_home', style: 'primary' }]]
-			);
+			await sendOrEdit(chatId, messageId, `✅ *Bulk Login Access Granted!*\n\n• *User ID:* \`${targetUid}\`\n• *Limit:* ${m} JSON\n• *Validity:* ${d} Day${d > 1 ? 's' : ''}`,
+				[
+					[{
+						text: '🔐 Back to Bulk Limits',
+						callback_data: 'adm_bulk_home',
+						style: 'primary'
+					}]
+				]);
 			if (/^\d+$/.test(String(targetUid)) && String(targetUid) !== String(chatId)) {
 				tgApi('sendMessage', {
 					chat_id: targetUid,
@@ -1262,39 +1264,50 @@ const initBot = (webAppUrl) => {
 					const usernameTxt = u.username ? `@${u.username}` : 'No username';
 					const curLim = await BulkAccessRepo.getEffectiveLimit(uid, false);
 					const adminIds = getAdminIds();
-					await Promise.all(adminIds.map((aid) =>
-						tgApi('sendMessage', {
-							chat_id: aid,
-							text: `🙋 *BULK LOGIN ACCESS REQUEST*\n\n• *User:* ${displayName} (${usernameTxt})\n• *User ID:* \`${uid}\`\n• *Current Limit:* ${curLim.maxJson} JSON${curLim.isCustom ? ` (Rem: ${curLim.remaining} • ${formatRemaining(curLim.expiresAt)})` : ' (Default)'}`,
-							parse_mode: 'Markdown',
-							reply_markup: {
-								inline_keyboard: [[{
+					await Promise.all(adminIds.map((aid) => tgApi('sendMessage', {
+						chat_id: aid,
+						text: `🙋 *BULK LOGIN ACCESS REQUEST*\n\n• *User:* ${displayName} (${usernameTxt})\n• *User ID:* \`${uid}\`\n• *Current Limit:* ${curLim.maxJson} JSON${curLim.isCustom ? ` (Rem: ${curLim.remaining} • ${formatRemaining(curLim.expiresAt)})` : ' (Default)'}`,
+						parse_mode: 'Markdown',
+						reply_markup: {
+							inline_keyboard: [
+								[{
 									text: '✅ Approve / Set Limit',
 									callback_data: `adm_blk_usr_${uid}`,
 									style: 'success'
-								}]]
-							}
-						}).catch(() => {})
-					));
-					await sendOrEdit(chatId, messageId,
-						`✅ *Request Sent!*\n\nAapki Bulk Login access request Admin ko bhej di gayi hai.\nJaise hi approve hogi, aapko Telegram par notification mil jayega.`,
-						[[{ text: '🔙 Back', callback_data: 'bulk_login_cancel', style: 'primary' }]]
-					);
+								}]
+							]
+						}
+					}).catch(() => {})));
+					await sendOrEdit(chatId, messageId, `✅ *Request Sent!*\n\nAapki Bulk Login access request Admin ko bhej di gayi hai.\nJaise hi approve hogi, aapko Telegram par notification mil jayega.`,
+						[
+							[{
+								text: '🔙 Back',
+								callback_data: 'bulk_login_cancel',
+								style: 'primary'
+							}]
+						]);
 				} else if (data === 'bulk_refer_home') {
 					const botUsername = String(process.env.BOT_USERNAME || 'Toingpro_bot').replace(/^@/, '');
 					const refLink = `https://t.me/${botUsername}?start=ref_${uid}`;
 					const lim = await BulkAccessRepo.getEffectiveLimit(uid, isAdminUser(uid));
 					const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(refLink)}&text=${encodeURIComponent('Toing Pro Bot join karo aur Bulk Login JSON check + instant orders karo!')}`;
-					const text = `🎁 *REFER & EARN (+10 JSON / REFER)*\n\n` +
-						`Apna link dosto ke saath share karein.\nHar new user join karne par aapko **+10 JSON** Bulk Login limit milegi!\n\n` +
-						`• *Total Refers:* ${lim.referCount}\n` +
-						`• *Available Bonus:* +${lim.bonusJson} JSON\n` +
-						`• *Current Limit:* ${lim.isUnlimited ? 'Unlimited' : `${lim.remaining} JSON`}\n\n` +
-						`🔗 *Your Link:*\n\`${refLink}\``;
+					const text = `🎁 *REFER & EARN (+10 JSON / REFER)*\n\n` + `Apna link dosto ke saath share karein.\nHar new user join karne par aapko **+10 JSON** Bulk Login limit milegi!\n\n` + `• *Total Refers:* ${lim.referCount}\n` + `• *Available Bonus:* +${lim.bonusJson} JSON\n` + `• *Current Limit:* ${lim.isUnlimited ? 'Unlimited' : `${lim.remaining} JSON`}\n\n` + `🔗 *Your Link:*\n\`${refLink}\``;
 					await sendOrEdit(chatId, messageId, text, [
-						[{ text: '📲 Share Link', url: shareUrl, style: 'success' }],
-						[{ text: '📥 Bulk Login', callback_data: 'bulk_login_start', style: 'primary' }],
-						[{ text: '🔙 Main Menu', callback_data: 'bulk_login_cancel', style: 'danger' }],
+						[{
+							text: '📲 Share Link',
+							url: shareUrl,
+							style: 'success'
+						}],
+						[{
+							text: '📥 Bulk Login',
+							callback_data: 'bulk_login_start',
+							style: 'primary'
+						}],
+						[{
+							text: '🔙 Main Menu',
+							callback_data: 'bulk_login_cancel',
+							style: 'danger'
+						}],
 					]);
 				} else if (data === 'bulk_login_start') {
 					const lim = await BulkAccessRepo.getEffectiveLimit(uid, isAdminUser(uid));
@@ -1302,11 +1315,7 @@ const initBot = (webAppUrl) => {
 						createdAt: Date.now()
 					});
 					const bonusNote = lim.bonusJson > 0 ? ` + *${lim.bonusJson} Bonus*` : '';
-					const limLine = lim.isUnlimited
-						? `• *Your Limit:* Unlimited (Admin)`
-						: (lim.isCustom
-							? `• *Your Limit:* ${lim.maxJson} JSON${bonusNote} (*Remaining:* ${lim.remaining} • ${formatRemaining(lim.expiresAt)})`
-							: `• *Your Limit:* ${lim.maxJson} JSON per file${bonusNote} (*Total:* ${lim.remaining})`);
+					const limLine = lim.isUnlimited ? `• *Your Limit:* Unlimited (Admin)` : (lim.isCustom ? `• *Your Limit:* ${lim.maxJson} JSON${bonusNote} (*Remaining:* ${lim.remaining} • ${formatRemaining(lim.expiresAt)})` : `• *Your Limit:* ${lim.maxJson} JSON per file${bonusNote} (*Total:* ${lim.remaining})`);
 					const kb = [];
 					if (!lim.isUnlimited) {
 						kb.push([{
@@ -1324,10 +1333,7 @@ const initBot = (webAppUrl) => {
 						callback_data: 'bulk_login_cancel',
 						style: 'danger'
 					}]);
-					await sendOrEdit(chatId, messageId,
-						`📥 *BULK LOGIN*\n\n${limLine}\n\nApni \`.json\` ya \`.txt\` file send karein.\n\n• Sirf *NAVI ON* ya *FC ₹50+* accounts Mini App me save honge.\n• Alag files (*Both / NAVI / FC / No Offer*) mil jayengi.`,
-						kb
-					);
+					await sendOrEdit(chatId, messageId, `📥 *BULK LOGIN*\n\n${limLine}\n\nApni \`.json\` ya \`.txt\` file send karein.\n\n• Sirf *NAVI ON* ya *FC ₹50+* accounts Mini App me save honge.\n• Alag files (*Both / NAVI / FC / No Offer*) mil jayengi.`, kb);
 				} else if (data === 'bulk_export_start') {
 					const accounts = await AccountRepo.getAll(uid);
 					if (!accounts || accounts.length === 0) {
@@ -1476,17 +1482,29 @@ const initBot = (webAppUrl) => {
 						await renderBulkLimitsHome(chatId, messageId);
 					} else if (data === 'adm_bulk_def') {
 						const cur = await SettingsRepo.get();
-						adminPending.set(uid, { action: 'await_bulk_default' });
-						await sendOrEdit(chatId, messageId,
-							`✏️ *SET DEFAULT BULK LOGIN LIMIT*\n\n• *Current Default:* ${cur.defaultBulkLimit} JSON\n\nNayi default limit number bhejein (e.g. \`5\`, \`10\`, \`20\`):`,
-							[[{ text: '🔙 Cancel', callback_data: 'adm_bulk_home', style: 'danger' }]]
-						);
+						adminPending.set(uid, {
+							action: 'await_bulk_default'
+						});
+						await sendOrEdit(chatId, messageId, `✏️ *SET DEFAULT BULK LOGIN LIMIT*\n\n• *Current Default:* ${cur.defaultBulkLimit} JSON\n\nNayi default limit number bhejein (e.g. \`5\`, \`10\`, \`20\`):`,
+							[
+								[{
+									text: '🔙 Cancel',
+									callback_data: 'adm_bulk_home',
+									style: 'danger'
+								}]
+							]);
 					} else if (data === 'adm_bulk_grant') {
-						adminPending.set(uid, { action: 'await_bulk_uid' });
-						await sendOrEdit(chatId, messageId,
-							`➕ *GRANT BULK LOGIN ACCESS*\n\nUser ka *Telegram User ID* chat me bhejein:`,
-							[[{ text: '🔙 Cancel', callback_data: 'adm_bulk_home', style: 'danger' }]]
-						);
+						adminPending.set(uid, {
+							action: 'await_bulk_uid'
+						});
+						await sendOrEdit(chatId, messageId, `➕ *GRANT BULK LOGIN ACCESS*\n\nUser ka *Telegram User ID* chat me bhejein:`,
+							[
+								[{
+									text: '🔙 Cancel',
+									callback_data: 'adm_bulk_home',
+									style: 'danger'
+								}]
+							]);
 					} else if (data === 'adm_bulk_list') {
 						await renderBulkActiveList(chatId, messageId);
 					} else if (data.startsWith('adm_blk_usr_')) {
@@ -1495,10 +1513,14 @@ const initBot = (webAppUrl) => {
 					} else if (data.startsWith('adm_blk_rev_')) {
 						const targetUid = data.slice('adm_blk_rev_'.length);
 						await BulkAccessRepo.revoke(targetUid);
-						await sendOrEdit(chatId, messageId,
-							`🗑 Custom Bulk Login access revoked for \`${targetUid}\`. Ab user default limit par hai.`,
-							[[{ text: '🔐 Back to Bulk Limits', callback_data: 'adm_bulk_home', style: 'primary' }]]
-						);
+						await sendOrEdit(chatId, messageId, `🗑 Custom Bulk Login access revoked for \`${targetUid}\`. Ab user default limit par hai.`,
+							[
+								[{
+									text: '🔐 Back to Bulk Limits',
+									callback_data: 'adm_bulk_home',
+									style: 'primary'
+								}]
+							]);
 					} else if (data.startsWith('adm_blk_p_')) {
 						const rest = data.slice('adm_blk_p_'.length);
 						const m = rest.match(/^(.+)_(\d+)_(\d+)$/);
@@ -1620,11 +1642,13 @@ const initBot = (webAppUrl) => {
 					text: `⚠️ *BULK LOGIN LIMIT EXCEEDED!*\n\n• *File me JSON:* ${entries.length}\n• *Aapki Remaining Limit:* ${lim.remaining} JSON${lim.isCustom ? ` (${formatRemaining(lim.expiresAt)})` : ' (Default Limit)'}\n\nZyada JSON check karne ke liye Admin se access request karein:`,
 					parse_mode: 'Markdown',
 					reply_markup: {
-						inline_keyboard: [[{
-							text: '🙋 Request More Access',
-							callback_data: 'bulk_login_request',
-							style: 'success'
-						}]]
+						inline_keyboard: [
+							[{
+								text: '🙋 Request More Access',
+								callback_data: 'bulk_login_request',
+								style: 'success'
+							}]
+						]
 					}
 				});
 				return;
@@ -1686,7 +1710,8 @@ const initBot = (webAppUrl) => {
 								lng: 77.4606519
 							},
 							cart_saved_preferences: {
-								is_cutlery_opted: 'false'
+								is_cutlery_opted: 'false',
+								is_free_cash_opted: 'true'
 							},
 							cutleryComments: '',
 							address_id: '',
@@ -2109,7 +2134,9 @@ const initBot = (webAppUrl) => {
 						});
 						return;
 					}
-					await SettingsRepo.update({ defaultBulkLimit: limNum });
+					await SettingsRepo.update({
+						defaultBulkLimit: limNum
+					});
 					adminPending.delete(uid);
 					await renderBulkLimitsHome(uid, null);
 				} else if (pending.action === 'await_bulk_uid') {

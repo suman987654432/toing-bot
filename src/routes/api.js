@@ -1375,7 +1375,8 @@ router.post('/cart/update', async (req, res) => {
 					lng
 				},
 				cart_saved_preferences: {
-					is_cutlery_opted: 'false'
+					is_cutlery_opted: 'false',
+					is_free_cash_opted: 'true'
 				},
 				cutleryComments: String(req.body.cookingRequest || ''),
 				address_id: addressId,
@@ -1876,7 +1877,8 @@ router.post('/orders/place', async (req, res) => {
 				lng: Number(lng)
 			},
 			cart_saved_preferences: {
-				is_cutlery_opted: 'false'
+				is_cutlery_opted: 'false',
+				is_free_cash_opted: 'true'
 			},
 			cutleryComments: String(cookingRequest || ''),
 			address_id: String(addressId),
