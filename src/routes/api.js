@@ -711,24 +711,28 @@ router.get('/addresses', async (req, res) => {
 			});
 		}
 		let addresses = Array.isArray(active.addresses) ? active.addresses : [];
-		const savedList = Array.isArray(userSaved.addresses) ? userSaved.addresses : [];
-		const savedSelected = savedList.find((a) => String(a.id || a._id) === String(userSaved.selectedAddressId || '')) || savedList[0] || null;
-		const accOwnSelected = addresses.find((a) => !a.isAccountAddress && String(a.id || a._id) === String(active.selectedAddressId || '')) || addresses.find((a) => !a.isAccountAddress) || null;
-		// 1 JSON = 1 Address: keep only the address set on this account, or auto-apply the Telegram user's saved address
-		const pinned = accOwnSelected || (savedSelected ? { ...savedSelected, isUserSaved: true } : null);
-		if (pinned) {
-			addresses = [pinned];
-			const needsSync = !Array.isArray(active.addresses) || active.addresses.length !== 1 || String(active.addresses[0]?.id || '') !== String(pinned.id || '') || String(active.selectedAddressId || '') !== String(pinned.id || '');
-			if (needsSync) {
-				active.addresses = addresses;
-				active.selectedAddressId = pinned.id;
-				await AccountRepo.updateAddresses(active._id, addresses).catch(() => {});
-				await AccountRepo.setSelectedAddress(active._id, pinned.id).catch(() => {});
+		const savedList = (Array.isArray(userSaved.addresses) ? userSaved.addresses : []).map((a) => ({ ...a, isUserSaved: true }));
+		const accOwnList = addresses.filter((a) => !a.isAccountAddress);
+		// Keep ALL of the Telegram user's own saved addresses (never dump shared Swiggy ACCOUNT ADDRESS entries)
+		if (savedList.length > 0 || accOwnList.length > 0) {
+			const mergedOwn = AccountRepo.mergeAddressLists(accOwnList, savedList);
+			const activeSel = String(active.selectedAddressId || '');
+			const savedSel = String(userSaved.selectedAddressId || '');
+			const pickedId = mergedOwn.some((a) => String(a.id || a._id) === activeSel)
+				? activeSel
+				: (mergedOwn.some((a) => String(a.id || a._id) === savedSel) ? savedSel : (mergedOwn[0]?.id || ''));
+			const prevIds = addresses.map((a) => String(a.id || '')).join(',');
+			const nextIds = mergedOwn.map((a) => String(a.id || '')).join(',');
+			if (prevIds !== nextIds || String(active.selectedAddressId || '') !== String(pickedId)) {
+				active.addresses = mergedOwn;
+				active.selectedAddressId = pickedId;
+				await AccountRepo.updateAddresses(active._id, mergedOwn).catch(() => {});
+				if (pickedId) await AccountRepo.setSelectedAddress(active._id, pickedId).catch(() => {});
 			}
 			return res.json({
 				success: true,
-				addresses,
-				selectedAddressId: pinned.id,
+				addresses: mergedOwn,
+				selectedAddressId: pickedId,
 			});
 		}
 		// No user/account address set yet -> show at most 1 address from Swiggy (do not dump shared old addresses)
