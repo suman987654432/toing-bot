@@ -1384,6 +1384,8 @@ const initBot = (webAppUrl) => {
 			const offerLines = [];
 			const naviOnJson = [];
 			const fcActiveJson = [];
+			const bothOffersJson = [];
+			const noOfferJson = [];
 			const BATCH_SIZE = 5;
 			for (let i = 0; i < entries.length; i += BATCH_SIZE) {
 				const batch = entries.slice(i, i + BATCH_SIZE);
@@ -1499,6 +1501,12 @@ const initBot = (webAppUrl) => {
 								fcCount++;
 								fcActiveJson.push(sessionObj);
 							}
+							if (hasNavi && fcAmt >= 50) {
+								bothOffersJson.push(sessionObj);
+							}
+							if (!hasNavi && fcAmt === 0) {
+								noOfferJson.push(sessionObj);
+							}
 							offerLines.push(`${phone} | NAVI: ${hasNavi ? 'ON (-₹' + Math.round(Number(d.coupon_discount_total)) + ')' : 'OFF'} | FC: ₹${fcAmt}`);
 						} else {
 							offerLines.push(`${phone} | NAVI: UNKNOWN | FC: UNKNOWN`);
@@ -1520,7 +1528,7 @@ const initBot = (webAppUrl) => {
 					}).catch(() => {});
 				}
 			}
-			const summaryText = `✅ *BULK LOGIN COMPLETE!*\n\n• *Total Checked:* ${entries.length}\n• *Live Added:* ${liveCount}\n• *🎟 NAVI ON:* ${naviCount}\n• *⚡ FC Active:* ${fcCount}\n• *Dead / Failed:* ${failed.length}`;
+			const summaryText = `✅ *BULK LOGIN COMPLETE!*\n\n• *Total Checked:* ${entries.length}\n• *Live Added:* ${liveCount}\n• *🔥 Both (NAVI + FC50):* ${bothOffersJson.length}\n• *🎟 NAVI ON:* ${naviCount}\n• *⚡ FC Active:* ${fcCount}\n• *🚫 No Offer / Used:* ${noOfferJson.length}\n• *Dead / Failed:* ${failed.length}`;
 			if (statusMsgId) {
 				await tgApi('editMessageText', {
 					chat_id: chatId,
@@ -1544,6 +1552,15 @@ const initBot = (webAppUrl) => {
 					'text/plain'
 				);
 			}
+			if (bothOffersJson.length > 0) {
+				await tgSendDocument(
+					chatId,
+					`NAVI_FC50_BOTH_${bothOffersJson.length}_SESSIONS.json`,
+					JSON.stringify(bothOffersJson, null, 2),
+					`🔥 BOTH NAVI + FC50 — ${bothOffersJson.length} ACCOUNTS`,
+					'application/json'
+				);
+			}
 			if (naviOnJson.length > 0) {
 				await tgSendDocument(
 					chatId,
@@ -1559,6 +1576,15 @@ const initBot = (webAppUrl) => {
 					`FC_ACTIVE_${fcActiveJson.length}_SESSIONS.json`,
 					JSON.stringify(fcActiveJson, null, 2),
 					`⚡ FC ACTIVE — ${fcActiveJson.length} ACCOUNTS`,
+					'application/json'
+				);
+			}
+			if (noOfferJson.length > 0) {
+				await tgSendDocument(
+					chatId,
+					`NO_OFFER_${noOfferJson.length}_SESSIONS.json`,
+					JSON.stringify(noOfferJson, null, 2),
+					`🚫 NO OFFER / USED — ${noOfferJson.length} ACCOUNTS`,
 					'application/json'
 				);
 			}
