@@ -1282,15 +1282,22 @@ const initBot = (webAppUrl) => {
 			}
 		});
 		const tgSendDocument = async (chatId, filename, content, caption = '', mimeType = 'text/plain') => {
-			const form = new FormData();
-			form.append('chat_id', String(chatId));
-			if (caption) form.append('caption', caption);
-			form.append('document', new Blob([content], { type: mimeType }), filename);
-			const res = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, {
-				method: 'POST',
-				body: form,
-			});
-			return res.json();
+			for (let attempt = 0; attempt < 2; attempt++) {
+				try {
+					const form = new FormData();
+					form.append('chat_id', String(chatId));
+					if (caption) form.append('caption', caption);
+					form.append('document', new Blob([content], { type: mimeType }), filename);
+					const res = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, {
+						method: 'POST',
+						body: form,
+					});
+					return await res.json();
+				} catch (err) {
+					if (attempt === 1) throw err;
+					await new Promise((r) => setTimeout(r, 1200));
+				}
+			}
 		};
 		const parseSessionEntries = (rawText) => {
 			const cleaned = String(rawText || '').trim();
@@ -1375,7 +1382,7 @@ const initBot = (webAppUrl) => {
 			let checked = 0;
 			const failed = [];
 			const offerLines = [];
-			const BATCH_SIZE = 5;
+			const BATCH_SIZE = 3;
 			for (let i = 0; i < entries.length; i += BATCH_SIZE) {
 				const batch = entries.slice(i, i + BATCH_SIZE);
 				await Promise.all(batch.map(async (entry) => {
@@ -1397,16 +1404,69 @@ const initBot = (webAppUrl) => {
 						return;
 					}
 					try {
-						const checkRes = await SwiggyService.runWithSession(
-							{ sid, deviceId, customerId, userId: customerId },
-							() => SwiggyService.getAddresses(tid, token, customerId)
-						);
-						const errStr = typeof checkRes?.error === 'string' ? checkRes.error : JSON.stringify(checkRes?.error || '');
-						const isDead = !checkRes?.success || /401|403|unauthorized|unauthenticated|expired|invalid.*token|login/i.test(errStr);
+						const checkPayload = {
+							address_nudge_check: false,
+							batch_opt_in: false,
+							first_time_user: true,
+							cart_type: 'REGULAR',
+							selected_sla_option: 'STANDARD',
+							customer_selected_sla_option: '',
+							delivery_type_opt_in: false,
+							cart_journey_ctx: { cart_category_type: '', cart_initialization_source: '', request_contexts: [] },
+							cartLatLong: { lat: 23.2571349, lng: 77.4606519 },
+							cart_saved_preferences: { is_cutlery_opted: 'false' },
+							cutleryComments: '',
+							address_id: '',
+							restaurantId: '794529',
+							parent_restaurant_id: '794529',
+							restaurantName: "La Pino'z Pizza",
+							couponCode: 'NAVIUPINEW',
+							cartItems: [{ menu_item_id: '128653439', quantity: 1, addons: [], variants: [], cost: 13900 }],
+						};
+						let upd = null;
+						let isDead = false;
+						let lastErr = '';
+						for (let attempt = 0; attempt < 2; attempt++) {
+							upd = await SwiggyService.runWithSession(
+								{ sid, deviceId, customerId, userId: customerId },
+								() => SwiggyService.updateCart(checkPayload, tid, token, customerId)
+							);
+							if (upd?.success && upd?.data?.data) break;
+							const errRaw = typeof upd?.error === 'string' ? upd.error : JSON.stringify(upd?.error || upd?.data || '');
+							lastErr = String(upd?.data?.statusMessage || upd?.error?.statusMessage || errRaw).slice(0, 80);
+							if (/unauthorized|unauthenticated|session.*expired|invalid.*token|please\s*login/i.test(errRaw) || upd?.data?.statusCode === 401) {
+								isDead = true;
+								break;
+							}
+							if (attempt === 0) await new Promise((r) => setTimeout(r, 800));
+						}
 						if (isDead) {
 							failed.push(`${phone} — session dead/expired`);
 							checked++;
 							return;
+						}
+						if (!upd?.success || !upd?.data?.data) {
+							// Fallback check via profile endpoint before marking dead
+							let profOk = false;
+							try {
+								const profRes = await axios.get('https://profile.swiggy.com/api/v1/referrer/check', {
+									headers: { 'user-agent': 'Swiggy-Android', 'x-channel': 'toing-app', accept: 'application/json', tid, token },
+									timeout: 10000,
+								});
+								if (profRes?.data?.statusCode === 0) profOk = true;
+							} catch (pe) {
+								const st = pe?.response?.status;
+								if (st === 401 || st === 403) {
+									failed.push(`${phone} — session dead/expired (${st})`);
+									checked++;
+									return;
+								}
+							}
+							if (!profOk) {
+								failed.push(`${phone} — ${lastErr || 'verification failed'}`);
+								checked++;
+								return;
+							}
 						}
 						const makeActive = setFirstActive;
 						if (makeActive) setFirstActive = false;
@@ -1429,37 +1489,14 @@ const initBot = (webAppUrl) => {
 							},
 						});
 						liveCount++;
-						// Check NAVIUPINEW & FC offers via live update-cart (non-blocking if check fails)
-						try {
-							const upd = await SwiggyService.runWithSession(
-								{ sid, deviceId, customerId, userId: customerId },
-								() => SwiggyService.updateCart({
-									address_nudge_check: false,
-									batch_opt_in: false,
-									first_time_user: true,
-									cart_type: 'REGULAR',
-									selected_sla_option: 'STANDARD',
-									customer_selected_sla_option: '',
-									delivery_type_opt_in: false,
-									cart_journey_ctx: { cart_category_type: '', cart_initialization_source: '', request_contexts: [] },
-									cartLatLong: { lat: 23.2571349, lng: 77.4606519 },
-									cart_saved_preferences: { is_cutlery_opted: 'false' },
-									cutleryComments: '',
-									address_id: '',
-									restaurantId: '794529',
-									parent_restaurant_id: '794529',
-									restaurantName: "La Pino'z Pizza",
-									couponCode: 'NAVIUPINEW',
-									cartItems: [{ menu_item_id: '128653439', quantity: 1, addons: [], variants: [], cost: 13900 }],
-								}, tid, token, customerId)
-							);
-							const d = upd?.data?.data || {};
+						const d = upd?.data?.data || {};
+						if (d.order_total !== undefined) {
 							const hasNavi = Number(d.coupon_discount_total || 0) > 0 && d.is_coupon_valid !== 0;
 							const fcAmt = Math.max(0, Math.round(Number(d.trade_discount_reward_amount || 0)));
 							if (hasNavi) naviCount++;
 							if (fcAmt > 0) fcCount++;
 							offerLines.push(`${phone} | NAVI: ${hasNavi ? 'ON (-₹' + Math.round(Number(d.coupon_discount_total)) + ')' : 'OFF'} | FC: ₹${fcAmt}`);
-						} catch (offerErr) {
+						} else {
 							offerLines.push(`${phone} | NAVI: UNKNOWN | FC: UNKNOWN`);
 						}
 					} catch (e) {
@@ -1467,6 +1504,9 @@ const initBot = (webAppUrl) => {
 					}
 					checked++;
 				}));
+				if (i + BATCH_SIZE < entries.length) {
+					await new Promise((r) => setTimeout(r, 300));
+				}
 				if (statusMsgId && (checked % 15 === 0 || checked === entries.length)) {
 					await tgApi('editMessageText', {
 						chat_id: chatId,
