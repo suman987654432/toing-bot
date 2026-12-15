@@ -34,7 +34,7 @@ const settingsSchema = new mongoose.Schema(
     },
     defaultBulkLimit: {
       type: Number,
-      default: 5,
+      default: 20,
       min: 1,
     },
   },
@@ -90,7 +90,7 @@ let memSettings = {
   forceJoinEnabled: false,
   forceJoinChannel: '',
   forceJoinUrl: '',
-  defaultBulkLimit: 5,
+  defaultBulkLimit: 20,
 };
 
 const formatSettings = (doc) => ({
@@ -99,7 +99,7 @@ const formatSettings = (doc) => ({
   forceJoinEnabled: Boolean(doc?.forceJoinEnabled),
   forceJoinChannel: String(doc?.forceJoinChannel || ''),
   forceJoinUrl: String(doc?.forceJoinUrl || ''),
-  defaultBulkLimit: Math.max(1, Math.round(Number(doc?.defaultBulkLimit ?? 5))),
+  defaultBulkLimit: Math.max(1, Math.round(Number(doc?.defaultBulkLimit ?? 20))),
 });
 
 const SettingsRepo = {
@@ -174,7 +174,7 @@ const BulkAccessRepo = {
       return { isUnlimited: true, isCustom: false, maxJson: Infinity, usedCount: 0, remaining: Infinity, expiresAt: null };
     }
     const cfg = await SettingsRepo.get();
-    const defLimit = Math.max(1, Number(cfg.defaultBulkLimit || 5));
+    const defLimit = Math.max(1, Number(cfg.defaultBulkLimit || 20));
     const doc = await this.getCustom(tgUserId);
     if (doc && Number(doc.maxJson) > 0) {
       const exp = doc.expiresAt ? new Date(doc.expiresAt).getTime() : null;
