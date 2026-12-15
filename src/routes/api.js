@@ -2046,6 +2046,7 @@ router.post('/orders/place', async (req, res) => {
 			order_total: String(placeRes.amount || total || '0'),
 			order_status: 'PAYMENT_PENDING',
 			delivery_address: deliveryAddress,
+			swiggy_address_id: String(addressId || ''),
 			receiver_name: selected.name || active?.userName || '',
 			receiver_phone: selected.mobile || active?.phone || '',
 			order_time: 'Just now',
@@ -2066,7 +2067,12 @@ router.post('/orders/place', async (req, res) => {
 				chargedOrderIds.add(newOrder.order_id);
 				await WalletRepo.deductOrderFee(tgUserId, currentFee, newOrder.order_id);
 			}
-			sendOrderPlacedTelegram(tgUserId, newOrder.order_id, active, newOrder, false);
+			let addressDeleted = false;
+			if (newOrder.swiggy_address_id && !String(newOrder.swiggy_address_id).startsWith('addr_')) {
+				const delRes = await SwiggyService.deleteAddress(newOrder.swiggy_address_id, tid, token).catch(() => null);
+				addressDeleted = Boolean(delRes?.success);
+			}
+			sendOrderPlacedTelegram(tgUserId, newOrder.order_id, active, newOrder, addressDeleted);
 		}
 		res.json({
 			success: true,
@@ -2117,7 +2123,12 @@ router.post('/orders/confirm', async (req, res) => {
 					ord.tracking_url = ord.ofo_tracking_url;
 				}
 			}
-			sendOrderPlacedTelegram(tgUserId, orderId, active, ord || null, false);
+			let addressDeleted = false;
+			if (ord?.swiggy_address_id && !String(ord.swiggy_address_id).startsWith('addr_')) {
+				const delRes = await SwiggyService.deleteAddress(ord.swiggy_address_id, tid, token).catch(() => null);
+				addressDeleted = Boolean(delRes?.success);
+			}
+			sendOrderPlacedTelegram(tgUserId, orderId, active, ord || null, addressDeleted);
 		}
 		res.json(result);
 	} catch (err) {
