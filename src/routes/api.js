@@ -1837,42 +1837,32 @@ router.post('/orders/place', async (req, res) => {
 			const swiggyAddrs = Array.isArray(swiggyAddrRes?.addresses) ? swiggyAddrRes.addresses : [];
 			const existsOnAccount = !isLocalAddrId && swiggyAddrs.some((a) => String(a.id) === addressId);
 			if (!existsOnAccount) {
-				// 1. Check if active Swiggy account already has an address near these coordinates (~300m)
-				const nearMatch = swiggyAddrs.find((a) => {
-					const aLat = Number(a.lat || a.actual_address?.location?.lat || 0);
-					const aLng = Number(a.lng || a.actual_address?.location?.lng || 0);
-					return aLat && aLng && Math.abs(aLat - Number(lat)) < 0.003 && Math.abs(aLng - Number(lng)) < 0.003;
-				});
-				if (nearMatch?.id && !/^(addr_|search_custom_|gps_current_)/i.test(String(nearMatch.id))) {
-					addressId = String(nearMatch.id);
+				// Auto-register the exact selected address on the active Swiggy account (never swap to another nearby address)
+				const swAdd = await SwiggyService.addAddress({
+					name: selected.name || active?.userName || 'Customer',
+					phone: String(selected.phone || selected.mobile || active?.phone || '9999999999').replace(/\D/g, '').slice(-10) || '9999999999',
+					formatted_address: deliveryAddress,
+					address: selected.address || deliveryAddress,
+					flat_no: selected.flat_no || selected.address_line1 || selected.address || deliveryAddress,
+					address_line1: selected.address_line1 || selected.flat_no || selected.address || deliveryAddress,
+					address_line2: selected.address_line2 || selected.area || '',
+					area: selected.area || selected.address_line2 || selected.city || '',
+					locality: selected.locality || selected.area || selected.city || '',
+					landmark: selected.landmark || '',
+					city: selected.city || 'Patna',
+					pincode: selected.pincode || '',
+					lat: Number(lat),
+					lng: Number(lng),
+					tag: selected.tag || 'OTHER',
+					tagLabel: selected.name || selected.tag || 'OTHER',
+				}, tid, token, userId);
+				if (swAdd?.success && swAdd.addressId) {
+					addressId = String(swAdd.addressId);
 				} else {
-					// 2. Auto-register the selected/preserved address on the active Swiggy account
-					const swAdd = await SwiggyService.addAddress({
-						name: selected.name || active?.userName || 'Customer',
-						phone: String(selected.phone || selected.mobile || active?.phone || '9999999999').replace(/\D/g, '').slice(-10) || '9999999999',
-						formatted_address: deliveryAddress,
-						address: selected.address || deliveryAddress,
-						flat_no: selected.flat_no || selected.address_line1 || selected.address || deliveryAddress,
-						address_line1: selected.address_line1 || selected.flat_no || selected.address || deliveryAddress,
-						address_line2: selected.address_line2 || selected.area || '',
-						area: selected.area || selected.address_line2 || selected.city || '',
-						locality: selected.locality || selected.area || selected.city || '',
-						landmark: selected.landmark || '',
-						city: selected.city || 'Patna',
-						pincode: selected.pincode || '',
-						lat: Number(lat),
-						lng: Number(lng),
-						tag: selected.tag || 'OTHER',
-						tagLabel: selected.name || selected.tag || 'OTHER',
-					}, tid, token, userId);
-					if (swAdd?.success && swAdd.addressId) {
-						addressId = String(swAdd.addressId);
-					} else {
-						return res.status(400).json({
-							success: false,
-							error: 'Could not register your selected delivery address on this account. Please re-select or re-add the address and try again.',
-						});
-					}
+					return res.status(400).json({
+						success: false,
+						error: 'Could not register your selected delivery address on this account. Please re-select or re-add the address and try again.',
+					});
 				}
 			}
 		} catch (e) {}
