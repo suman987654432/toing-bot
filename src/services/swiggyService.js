@@ -17,18 +17,15 @@ const decodeTidClaims = (tid = '') => {
 		const parts = String(tid || '').split('.');
 		if (parts.length >= 2) {
 			const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf8'));
-			const sub = payload?.sub ? String(payload.sub) : '';
 			return {
 				sid: payload?.sid ? String(payload.sid) : '',
 				userId: payload?.user_id ? String(payload.user_id) : '',
-				isToing: !sub || sub.includes('xchannel~toing-app'),
 			};
 		}
 	} catch (e) {}
 	return {
 		sid: '',
-		userId: '',
-		isToing: true,
+		userId: ''
 	};
 };
 // Default authentic Swiggy Android / Toing App headers reverse-engineered directly from HAR files
@@ -119,12 +116,6 @@ const buildPaymentHeaders = (tid = '', token = '', userId = '', extra = {}) => {
 		...DEFAULT_PAYMENT_HEADERS,
 		...extra
 	};
-	if (!claims.isToing) {
-		delete h['x-channel'];
-		delete h['x-theme'];
-		delete h['x-requested-with'];
-		delete h['application_name'];
-	}
 	if (ctx.deviceId) {
 		h['deviceid'] = String(ctx.deviceId);
 		h['swuid'] = String(ctx.deviceId);
