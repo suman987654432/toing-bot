@@ -203,6 +203,10 @@ const initBot = (webAppUrl) => {
 					style: 'primary'
 				}, ],
 				[{
+					text: '🎁 Refer & Earn',
+					callback_data: 'bulk_refer_home',
+					style: 'success'
+				}, {
 					text: '💬 Support',
 					url: 'https://t.me/Sheinsupport2_bot',
 					style: 'primary'
@@ -1079,6 +1083,21 @@ const initBot = (webAppUrl) => {
 					return;
 				}
 			}
+			if (startParam.startsWith('ref_')) {
+				const refId = startParam.slice('ref_'.length).trim();
+				if (refId && refId !== tgUid) {
+					try {
+						const refRes = await BulkAccessRepo.recordReferral(tgUid, refId, 10);
+						if (refRes?.credited) {
+							tgApi('sendMessage', {
+								chat_id: refId,
+								text: `🎉 *NEW REFERRAL!*\n\nAapke link se naye user ne join kiya!\n• *Bonus Added:* +${refRes.bonusAdded} JSON Bulk Login\n• *Total Refers:* ${refRes.referCount}\n• *Available Bonus:* +${refRes.totalBonus} JSON`,
+								parse_mode: 'Markdown',
+							}).catch(() => {});
+						}
+					} catch (e) {}
+				}
+			}
 			await sendStartMenu(tgUid, tgUid);
 		});
 		// Callback query router
@@ -1261,22 +1280,43 @@ const initBot = (webAppUrl) => {
 						`✅ *Request Sent!*\n\nAapki Bulk Login access request Admin ko bhej di gayi hai.\nJaise hi approve hogi, aapko Telegram par notification mil jayega.`,
 						[[{ text: '🔙 Back', callback_data: 'bulk_login_cancel', style: 'primary' }]]
 					);
+				} else if (data === 'bulk_refer_home') {
+					const botUsername = String(process.env.BOT_USERNAME || 'Toingpro_bot').replace(/^@/, '');
+					const refLink = `https://t.me/${botUsername}?start=ref_${uid}`;
+					const lim = await BulkAccessRepo.getEffectiveLimit(uid, isAdminUser(uid));
+					const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(refLink)}&text=${encodeURIComponent('Toing Pro Bot join karo aur Bulk Login JSON check + instant orders karo!')}`;
+					const text = `🎁 *REFER & EARN (+10 JSON / REFER)*\n\n` +
+						`Apna link dosto ke saath share karein.\nHar new user join karne par aapko **+10 JSON** Bulk Login limit milegi!\n\n` +
+						`• *Total Refers:* ${lim.referCount}\n` +
+						`• *Available Bonus:* +${lim.bonusJson} JSON\n` +
+						`• *Current Limit:* ${lim.isUnlimited ? 'Unlimited' : `${lim.remaining} JSON`}\n\n` +
+						`🔗 *Your Link:*\n\`${refLink}\``;
+					await sendOrEdit(chatId, messageId, text, [
+						[{ text: '📲 Share Link', url: shareUrl, style: 'success' }],
+						[{ text: '📥 Bulk Login', callback_data: 'bulk_login_start', style: 'primary' }],
+						[{ text: '🔙 Main Menu', callback_data: 'bulk_login_cancel', style: 'danger' }],
+					]);
 				} else if (data === 'bulk_login_start') {
 					const lim = await BulkAccessRepo.getEffectiveLimit(uid, isAdminUser(uid));
 					bulkLoginPending.set(uid, {
 						createdAt: Date.now()
 					});
+					const bonusNote = lim.bonusJson > 0 ? ` + *${lim.bonusJson} Bonus*` : '';
 					const limLine = lim.isUnlimited
 						? `• *Your Limit:* Unlimited (Admin)`
 						: (lim.isCustom
-							? `• *Your Limit:* ${lim.maxJson} JSON (*Remaining:* ${lim.remaining} • ${formatRemaining(lim.expiresAt)})`
-							: `• *Your Limit:* ${lim.maxJson} JSON per file (Default)`);
+							? `• *Your Limit:* ${lim.maxJson} JSON${bonusNote} (*Remaining:* ${lim.remaining} • ${formatRemaining(lim.expiresAt)})`
+							: `• *Your Limit:* ${lim.maxJson} JSON per file${bonusNote} (*Total:* ${lim.remaining})`);
 					const kb = [];
 					if (!lim.isUnlimited) {
 						kb.push([{
-							text: '🙋 Request More Access',
-							callback_data: 'bulk_login_request',
+							text: '🎁 Refer & Earn (+10)',
+							callback_data: 'bulk_refer_home',
 							style: 'success'
+						}, {
+							text: '🙋 Request Access',
+							callback_data: 'bulk_login_request',
+							style: 'primary'
 						}]);
 					}
 					kb.push([{
@@ -1589,7 +1629,7 @@ const initBot = (webAppUrl) => {
 				});
 				return;
 			}
-			if (lim.isCustom && !lim.isUnlimited) {
+			if (!lim.isUnlimited && (lim.isCustom || lim.bonusJson > 0)) {
 				await BulkAccessRepo.consume(uid, entries.length);
 			}
 			const statusMsg = await tgApi('sendMessage', {
