@@ -1941,6 +1941,8 @@ function renderCartBill(rawItemTotal) {
 	const fcRow = document.getElementById('billFcDiscountRow');
 	if (fcRow) {
 		fcRow.style.display = fcDiscount > 0 ? 'flex' : 'none';
+		const fcValEl = document.getElementById('billFcDiscount');
+		if (fcValEl) fcValEl.textContent = `-₹${fcDiscount}`;
 	}
 	const fcBtnText = document.getElementById('claimFcBtnText');
 	if (fcBtnText) {
