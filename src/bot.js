@@ -16,6 +16,7 @@ const SwiggyService = require('./services/swiggyService');
 let bot = null;
 const adminPending = new Map(); // adminTgId -> { action, mode, targetUid }
 const walletPending = new Map(); // tgUid -> { step: 'await_amount' }
+const bulkLoginPending = new Map(); // tgUid -> { createdAt }
 const botDeposits = new Map(); // depId -> { uid, chatId, amount, createdAt }
 const initBot = (webAppUrl) => {
 	const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -188,6 +189,15 @@ const initBot = (webAppUrl) => {
 				}, {
 					text: '🛒 Buy Account',
 					url: 'https://t.me/CodeAddabot',
+					style: 'primary'
+				}, ],
+				[{
+					text: '📥 Bulk Login',
+					callback_data: 'bulk_login_start',
+					style: 'success'
+				}, {
+					text: '📤 Bulk Export',
+					callback_data: 'bulk_export_start',
 					style: 'primary'
 				}, ],
 				[{
@@ -1095,6 +1105,53 @@ const initBot = (webAppUrl) => {
 						text: '⚡ *Tools Menu*\n\nPlease launch the Mini App using *🚀 Open Toing Pro* to access Referral Claimer, Scratch Cards, and Cart tools.',
 						parse_mode: 'Markdown',
 					});
+				} else if (data === 'bulk_login_cancel') {
+					bulkLoginPending.delete(uid);
+					await sendStartMenu(chatId, uid, messageId);
+				} else if (data === 'bulk_login_start') {
+					bulkLoginPending.set(uid, {
+						createdAt: Date.now()
+					});
+					await sendOrEdit(
+						chatId,
+						messageId,
+						`📥 *BULK LOGIN*\n\nApni `.replace('`', '`') + `\`.json\` ya \`.txt\` file send karein jisme accounts ke JSON hon (10, 50, 200+ sab chalega).\n\n• Live/valid accounts automatically save ho jayenge.\n• Dead/expired accounts ki \`bulk_login_failed.txt\` list mil jayegi.`,
+						[[{
+							text: '🔙 Cancel',
+							callback_data: 'bulk_login_cancel',
+							style: 'danger'
+						}]]
+					);
+				} else if (data === 'bulk_export_start') {
+					const accounts = await AccountRepo.getAll(uid);
+					if (!accounts || accounts.length === 0) {
+						await tgApi('sendMessage', {
+							chat_id: chatId,
+							text: '❌ Koi saved account nahi mila export karne ke liye.',
+						});
+					} else {
+						const exported = accounts.map((acc) => {
+							const rs = acc.rawSession || {};
+							return {
+								mobile: String(acc.phone || rs.mobile || rs.phone || ''),
+								name: String(acc.userName || rs.name || ''),
+								token: String(acc.token || rs.token || ''),
+								sid: String(rs.sid || ''),
+								tid: String(acc.tid || rs.tid || ''),
+								deviceId: String(rs.deviceId || rs.deviceid || ''),
+								customerId: String(acc.userId || rs.customerId || rs.userId || ''),
+							};
+						});
+						const filename = `TOTAL_${exported.length}ACCOUNTS_SESSIONS.json`;
+						const content = JSON.stringify(exported, null, 2);
+						await tgSendDocument(
+							chatId,
+							filename,
+							content,
+							`🎉 YOUR EXPORTED ${exported.length} ACCOUNTS SESSIONS !`,
+							'application/json'
+						);
+					}
 				} else if (data.startsWith('adm_')) {
 					if (!isAdminUser(uid)) {
 						if (ctx.answerCallbackQuery) {
@@ -1224,6 +1281,235 @@ const initBot = (webAppUrl) => {
 				await ctx.answerCallbackQuery().catch(() => {});
 			}
 		});
+		const tgSendDocument = async (chatId, filename, content, caption = '', mimeType = 'text/plain') => {
+			const form = new FormData();
+			form.append('chat_id', String(chatId));
+			if (caption) form.append('caption', caption);
+			form.append('document', new Blob([content], { type: mimeType }), filename);
+			const res = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, {
+				method: 'POST',
+				body: form,
+			});
+			return res.json();
+		};
+		const parseSessionEntries = (rawText) => {
+			const cleaned = String(rawText || '').trim();
+			if (!cleaned) return [];
+			// 1. Standard JSON (array, single object, or wrapper)
+			try {
+				const parsed = JSON.parse(cleaned);
+				if (Array.isArray(parsed)) return parsed.filter((x) => x && typeof x === 'object');
+				if (parsed && typeof parsed === 'object') {
+					if (Array.isArray(parsed.accounts)) return parsed.accounts.filter((x) => x && typeof x === 'object');
+					if (Array.isArray(parsed.sessions)) return parsed.sessions.filter((x) => x && typeof x === 'object');
+					return [parsed];
+				}
+			} catch (e) {}
+			// 2. Line-by-line JSON (NDJSON)
+			const out = [];
+			const lines = cleaned.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+			for (const line of lines) {
+				try {
+					const obj = JSON.parse(line.replace(/,\s*$/, ''));
+					if (obj && typeof obj === 'object') out.push(obj);
+				} catch (e) {}
+			}
+			if (out.length > 0) return out;
+			// 3. Concatenated JSON objects ({...}{...})
+			let depth = 0;
+			let start = -1;
+			let inStr = false;
+			let esc = false;
+			for (let i = 0; i < cleaned.length; i++) {
+				const ch = cleaned[i];
+				if (esc) { esc = false; continue; }
+				if (ch === '\\' && inStr) { esc = true; continue; }
+				if (ch === '"') { inStr = !inStr; continue; }
+				if (inStr) continue;
+				if (ch === '{') {
+					if (depth === 0) start = i;
+					depth++;
+				} else if (ch === '}') {
+					depth--;
+					if (depth === 0 && start !== -1) {
+						try {
+							const obj = JSON.parse(cleaned.slice(start, i + 1));
+							if (obj && typeof obj === 'object') out.push(obj);
+						} catch (e) {}
+						start = -1;
+					}
+				}
+			}
+			return out;
+		};
+		const isTidExpired = (tid) => {
+			try {
+				const parts = String(tid || '').split('.');
+				if (parts.length < 2) return false;
+				const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf8'));
+				if (payload?.exp && Number(payload.exp) * 1000 < Date.now()) return true;
+			} catch (e) {}
+			return false;
+		};
+		const processBulkLogin = async (chatId, uid, rawText) => {
+			const entries = parseSessionEntries(rawText);
+			if (entries.length === 0) {
+				await tgApi('sendMessage', {
+					chat_id: chatId,
+					text: '❌ Koi valid JSON account nahi mila is file me. Please sahi `.json` ya `.txt` file bhejein.',
+					parse_mode: 'Markdown',
+				});
+				return;
+			}
+			const statusMsg = await tgApi('sendMessage', {
+				chat_id: chatId,
+				text: `⏳ Checking *${entries.length}* accounts...\n\n• Live: 0\n• Dead / Failed: 0`,
+				parse_mode: 'Markdown',
+			});
+			const statusMsgId = statusMsg?.result?.message_id || null;
+			const existingActive = await AccountRepo.getActive(uid);
+			let setFirstActive = !existingActive;
+			let liveCount = 0;
+			let naviCount = 0;
+			let fcCount = 0;
+			let checked = 0;
+			const failed = [];
+			const offerLines = [];
+			const BATCH_SIZE = 5;
+			for (let i = 0; i < entries.length; i += BATCH_SIZE) {
+				const batch = entries.slice(i, i + BATCH_SIZE);
+				await Promise.all(batch.map(async (entry) => {
+					const phone = String(entry.mobile || entry.phone || entry.phoneNumber || '').replace(/\D/g, '').slice(-10);
+					const tid = String(entry.tid || '').trim();
+					const token = String(entry.token || '').trim();
+					const sid = String(entry.sid || '').trim();
+					const deviceId = String(entry.deviceId || entry.deviceid || '').trim();
+					const customerId = String(entry.customerId || entry.customer_id || entry.userId || entry.user_id || '').trim();
+					const userName = String(entry.name || entry.userName || 'Toing User').trim() || 'Toing User';
+					if (!phone || !tid || !token) {
+						failed.push(`${phone || 'UNKNOWN'} — missing mobile/tid/token`);
+						checked++;
+						return;
+					}
+					if (isTidExpired(tid)) {
+						failed.push(`${phone} — TID expired`);
+						checked++;
+						return;
+					}
+					try {
+						const checkRes = await SwiggyService.runWithSession(
+							{ sid, deviceId, customerId, userId: customerId },
+							() => SwiggyService.getAddresses(tid, token, customerId)
+						);
+						const errStr = typeof checkRes?.error === 'string' ? checkRes.error : JSON.stringify(checkRes?.error || '');
+						const isDead = !checkRes?.success || /401|403|unauthorized|unauthenticated|expired|invalid.*token|login/i.test(errStr);
+						if (isDead) {
+							failed.push(`${phone} — session dead/expired`);
+							checked++;
+							return;
+						}
+						const makeActive = setFirstActive;
+						if (makeActive) setFirstActive = false;
+						await AccountRepo.saveOrUpdate({
+							telegramUserId: uid,
+							phone,
+							tid,
+							token,
+							userId: customerId,
+							userName,
+							isActive: makeActive,
+							rawSession: {
+								mobile: phone,
+								name: userName,
+								token,
+								sid,
+								tid,
+								deviceId,
+								customerId,
+							},
+						});
+						liveCount++;
+						// Check NAVIUPINEW & FC offers via live update-cart (non-blocking if check fails)
+						try {
+							const upd = await SwiggyService.runWithSession(
+								{ sid, deviceId, customerId, userId: customerId },
+								() => SwiggyService.updateCart({
+									address_nudge_check: false,
+									batch_opt_in: false,
+									first_time_user: true,
+									cart_type: 'REGULAR',
+									selected_sla_option: 'STANDARD',
+									customer_selected_sla_option: '',
+									delivery_type_opt_in: false,
+									cart_journey_ctx: { cart_category_type: '', cart_initialization_source: '', request_contexts: [] },
+									cartLatLong: { lat: 23.2571349, lng: 77.4606519 },
+									cart_saved_preferences: { is_cutlery_opted: 'false' },
+									cutleryComments: '',
+									address_id: '',
+									restaurantId: '794529',
+									parent_restaurant_id: '794529',
+									restaurantName: "La Pino'z Pizza",
+									couponCode: 'NAVIUPINEW',
+									cartItems: [{ menu_item_id: '128653439', quantity: 1, addons: [], variants: [], cost: 13900 }],
+								}, tid, token, customerId)
+							);
+							const d = upd?.data?.data || {};
+							const hasNavi = Number(d.coupon_discount_total || 0) > 0 && d.is_coupon_valid !== 0;
+							const fcAmt = Math.max(0, Math.round(Number(d.trade_discount_reward_amount || 0)));
+							if (hasNavi) naviCount++;
+							if (fcAmt > 0) fcCount++;
+							offerLines.push(`${phone} | NAVI: ${hasNavi ? 'ON (-₹' + Math.round(Number(d.coupon_discount_total)) + ')' : 'OFF'} | FC: ₹${fcAmt}`);
+						} catch (offerErr) {
+							offerLines.push(`${phone} | NAVI: UNKNOWN | FC: UNKNOWN`);
+						}
+					} catch (e) {
+						failed.push(`${phone} — ${e.message || 'check failed'}`);
+					}
+					checked++;
+				}));
+				if (statusMsgId && (checked % 15 === 0 || checked === entries.length)) {
+					await tgApi('editMessageText', {
+						chat_id: chatId,
+						message_id: statusMsgId,
+						text: `⏳ Checking *${checked}/${entries.length}* accounts...\n\n• ✅ Live Added: ${liveCount}\n• 🎟 NAVI ON: ${naviCount} | ⚡ FC: ${fcCount}\n• ❌ Dead / Failed: ${failed.length}`,
+						parse_mode: 'Markdown',
+					}).catch(() => {});
+				}
+			}
+			const summaryText = `✅ *BULK LOGIN COMPLETE!*\n\n• *Total Checked:* ${entries.length}\n• *Live Added:* ${liveCount}\n• *🎟 NAVI ON:* ${naviCount}\n• *⚡ FC Active:* ${fcCount}\n• *Dead / Failed:* ${failed.length}`;
+			if (statusMsgId) {
+				await tgApi('editMessageText', {
+					chat_id: chatId,
+					message_id: statusMsgId,
+					text: summaryText,
+					parse_mode: 'Markdown',
+				}).catch(() => {});
+			} else {
+				await tgApi('sendMessage', {
+					chat_id: chatId,
+					text: summaryText,
+					parse_mode: 'Markdown',
+				});
+			}
+			if (offerLines.length > 0) {
+				await tgSendDocument(
+					chatId,
+					'bulk_login_offers.txt',
+					offerLines.join('\n'),
+					`📊 OFFER CHECK REPORT (${liveCount} LIVE | NAVI: ${naviCount} | FC: ${fcCount})`,
+					'text/plain'
+				);
+			}
+			if (failed.length > 0) {
+				await tgSendDocument(
+					chatId,
+					'bulk_login_failed.txt',
+					failed.join('\n'),
+					`❌ ${failed.length} ACCOUNTS WERE DEAD OR COULD NOT BE ADDED`,
+					'text/plain'
+				);
+			}
+		};
 		// Interactive Wallet Deposit + Admin text input handler
 		bot.on('message', async (ctx) => {
 			const msg = ctx.message || ctx;
@@ -1231,6 +1517,36 @@ const initBot = (webAppUrl) => {
 			const uid = String(msg.from?.id || ctx.from?.id || '');
 			const chatId = String(msg.chat?.id || uid);
 			if (text.startsWith('/')) return;
+			// Handle Bulk Login document or pasted JSON
+			if (bulkLoginPending.has(uid) && (msg.document || text.includes('{'))) {
+				bulkLoginPending.delete(uid);
+				(async () => {
+					try {
+						let rawContent = '';
+						if (msg.document && msg.document.file_id) {
+							const gf = await tgApi('getFile', { file_id: msg.document.file_id });
+							const filePath = gf?.result?.file_path;
+							if (!filePath) {
+								await tgApi('sendMessage', { chat_id: chatId, text: '❌ Telegram se file download nahi ho saki.' });
+								return;
+							}
+							const dl = await axios.get(`https://api.telegram.org/file/bot${token}/${filePath}`, {
+								responseType: 'text',
+								timeout: 20000,
+								transformResponse: [(d) => d],
+							});
+							rawContent = String(dl.data || '');
+						} else {
+							rawContent = text;
+						}
+						await processBulkLogin(chatId, uid, rawContent);
+					} catch (err) {
+						console.error('[Telegram Bot Bulk Login Error]:', err.message);
+						await tgApi('sendMessage', { chat_id: chatId, text: '❌ Bulk login error: ' + err.message }).catch(() => {});
+					}
+				})();
+				return;
+			}
 			const admPending = isAdminUser(uid) ? adminPending.get(uid) : null;
 			if (admPending && admPending.action === 'await_broadcast' && msg.message_id) {
 				adminPending.delete(uid);
