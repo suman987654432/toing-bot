@@ -1382,7 +1382,7 @@ const initBot = (webAppUrl) => {
 			let checked = 0;
 			const failed = [];
 			const offerLines = [];
-			const BATCH_SIZE = 3;
+			const BATCH_SIZE = 5;
 			for (let i = 0; i < entries.length; i += BATCH_SIZE) {
 				const batch = entries.slice(i, i + BATCH_SIZE);
 				await Promise.all(batch.map(async (entry) => {
@@ -1395,11 +1395,6 @@ const initBot = (webAppUrl) => {
 					const userName = String(entry.name || entry.userName || 'Toing User').trim() || 'Toing User';
 					if (!phone || !tid || !token) {
 						failed.push(`${phone || 'UNKNOWN'} — missing mobile/tid/token`);
-						checked++;
-						return;
-					}
-					if (isTidExpired(tid)) {
-						failed.push(`${phone} — TID expired`);
 						checked++;
 						return;
 					}
