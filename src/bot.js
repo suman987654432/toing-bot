@@ -776,10 +776,7 @@ const initBot = (webAppUrl) => {
 			const cleanUtr = String(rawUtr || '').replace(/\s+/g, '').trim();
 			const result = await WalletRepo.findByUtr(cleanUtr);
 			if (!result) {
-				await sendOrEdit(
-					chatId,
-					messageId,
-					`❌ *UTR NOT FOUND*\n\n\`${cleanUtr}\` se koi deposit/transaction nahi mila.\n_Check karein ki UTR sahi hai ya abhi claim nahi hua hai._`,
+				await sendOrEdit(chatId, messageId, `❌ *UTR NOT FOUND*\n\n\`${cleanUtr}\` se koi deposit/transaction nahi mila.\n_Check karein ki UTR sahi hai ya abhi claim nahi hua hai._`,
 					[
 						[{
 							text: '🧾 Search Another UTR',
@@ -795,11 +792,13 @@ const initBot = (webAppUrl) => {
 							callback_data: 'adm_home',
 							style: 'danger'
 						}],
-					]
-				);
+					]);
 				return;
 			}
-			const { txn, wallet } = result;
+			const {
+				txn,
+				wallet
+			} = result;
 			const dt = txn.createdAt ? new Date(txn.createdAt).toLocaleString('en-IN', {
 				timeZone: 'Asia/Kolkata',
 				day: '2-digit',
@@ -808,17 +807,7 @@ const initBot = (webAppUrl) => {
 				hour: '2-digit',
 				minute: '2-digit'
 			}) : 'N/A';
-			const text = `🧾 *UTR SEARCH RESULT*\n\n` +
-				`• *UTR:* \`${txn.utr || cleanUtr}\`\n` +
-				`• *Amount:* ₹${txn.amount}\n` +
-				`• *Type:* ${txn.type}\n` +
-				`• *Date:* ${dt}\n` +
-				`• *Note:* ${txn.description || 'Deposit'}\n\n` +
-				`👤 *USER DETAILS*\n` +
-				`• *User ID:* \`${txn.telegramUserId}\`\n` +
-				`• *Current Balance:* ₹${Number(wallet?.balance || 0)}\n` +
-				`• *Total Deposited:* ₹${Number(wallet?.totalDeposited || 0)}\n` +
-				`• *Total Orders:* ${Number(wallet?.totalOrders || 0)}`;
+			const text = `🧾 *UTR SEARCH RESULT*\n\n` + `• *UTR:* \`${txn.utr || cleanUtr}\`\n` + `• *Amount:* ₹${txn.amount}\n` + `• *Type:* ${txn.type}\n` + `• *Date:* ${dt}\n` + `• *Note:* ${txn.description || 'Deposit'}\n\n` + `👤 *USER DETAILS*\n` + `• *User ID:* \`${txn.telegramUserId}\`\n` + `• *Current Balance:* ₹${Number(wallet?.balance || 0)}\n` + `• *Total Deposited:* ₹${Number(wallet?.totalDeposited || 0)}\n` + `• *Total Orders:* ${Number(wallet?.totalOrders || 0)}`;
 			const keyboard = [
 				[{
 					text: '👤 View User Details',
@@ -1112,16 +1101,14 @@ const initBot = (webAppUrl) => {
 					bulkLoginPending.set(uid, {
 						createdAt: Date.now()
 					});
-					await sendOrEdit(
-						chatId,
-						messageId,
-						`📥 *BULK LOGIN*\n\nApni `.replace('`', '`') + `\`.json\` ya \`.txt\` file send karein jisme accounts ke JSON hon (10, 50, 200+ sab chalega).\n\n• Live/valid accounts automatically save ho jayenge.\n• Dead/expired accounts ki \`bulk_login_failed.txt\` list mil jayegi.`,
-						[[{
-							text: '🔙 Cancel',
-							callback_data: 'bulk_login_cancel',
-							style: 'danger'
-						}]]
-					);
+					await sendOrEdit(chatId, messageId, `📥 *BULK LOGIN*\n\nApni `.replace('`', '`') + `\`.json\` ya \`.txt\` file send karein jisme accounts ke JSON hon (10, 50, 200+ sab chalega).\n\n• Live/valid accounts automatically save ho jayenge.\n• Dead/expired accounts ki \`bulk_login_failed.txt\` list mil jayegi.`,
+						[
+							[{
+								text: '🔙 Cancel',
+								callback_data: 'bulk_login_cancel',
+								style: 'danger'
+							}]
+						]);
 				} else if (data === 'bulk_export_start') {
 					const accounts = await AccountRepo.getAll(uid);
 					if (!accounts || accounts.length === 0) {
@@ -1144,13 +1131,7 @@ const initBot = (webAppUrl) => {
 						});
 						const filename = `TOTAL_${exported.length}ACCOUNTS_SESSIONS.json`;
 						const content = JSON.stringify(exported, null, 2);
-						await tgSendDocument(
-							chatId,
-							filename,
-							content,
-							`🎉 YOUR EXPORTED ${exported.length} ACCOUNTS SESSIONS !`,
-							'application/json'
-						);
+						await tgSendDocument(chatId, filename, content, `🎉 YOUR EXPORTED ${exported.length} ACCOUNTS SESSIONS !`, 'application/json');
 					}
 				} else if (data.startsWith('adm_')) {
 					if (!isAdminUser(uid)) {
@@ -1287,7 +1268,9 @@ const initBot = (webAppUrl) => {
 					const form = new FormData();
 					form.append('chat_id', String(chatId));
 					if (caption) form.append('caption', caption);
-					form.append('document', new Blob([content], { type: mimeType }), filename);
+					form.append('document', new Blob([content], {
+						type: mimeType
+					}), filename);
 					const res = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, {
 						method: 'POST',
 						body: form,
@@ -1329,9 +1312,18 @@ const initBot = (webAppUrl) => {
 			let esc = false;
 			for (let i = 0; i < cleaned.length; i++) {
 				const ch = cleaned[i];
-				if (esc) { esc = false; continue; }
-				if (ch === '\\' && inStr) { esc = true; continue; }
-				if (ch === '"') { inStr = !inStr; continue; }
+				if (esc) {
+					esc = false;
+					continue;
+				}
+				if (ch === '\\' && inStr) {
+					esc = true;
+					continue;
+				}
+				if (ch === '"') {
+					inStr = !inStr;
+					continue;
+				}
 				if (inStr) continue;
 				if (ch === '{') {
 					if (depth === 0) start = i;
@@ -1377,6 +1369,7 @@ const initBot = (webAppUrl) => {
 			const existingActive = await AccountRepo.getActive(uid);
 			let setFirstActive = !existingActive;
 			let liveCount = 0;
+			let savedCount = 0;
 			let naviCount = 0;
 			let fcCount = 0;
 			let checked = 0;
@@ -1411,25 +1404,43 @@ const initBot = (webAppUrl) => {
 							selected_sla_option: 'STANDARD',
 							customer_selected_sla_option: '',
 							delivery_type_opt_in: false,
-							cart_journey_ctx: { cart_category_type: '', cart_initialization_source: '', request_contexts: [] },
-							cartLatLong: { lat: 23.2571349, lng: 77.4606519 },
-							cart_saved_preferences: { is_cutlery_opted: 'false' },
+							cart_journey_ctx: {
+								cart_category_type: '',
+								cart_initialization_source: '',
+								request_contexts: []
+							},
+							cartLatLong: {
+								lat: 23.2571349,
+								lng: 77.4606519
+							},
+							cart_saved_preferences: {
+								is_cutlery_opted: 'false'
+							},
 							cutleryComments: '',
 							address_id: '',
 							restaurantId: '794529',
 							parent_restaurant_id: '794529',
 							restaurantName: "La Pino'z Pizza",
 							couponCode: 'NAVIUPINEW',
-							cartItems: [{ menu_item_id: '128653439', quantity: 1, addons: [], variants: [], cost: 13900 }],
+							cartItems: [{
+								menu_item_id: '128653439',
+								quantity: 1,
+								addons: [],
+								variants: [],
+								cost: 13900
+							}],
 						};
 						let upd = null;
 						let isDead = false;
 						let lastErr = '';
 						for (let attempt = 0; attempt < 2; attempt++) {
-							upd = await SwiggyService.runWithSession(
-								{ sid, deviceId, customerId, userId: customerId },
-								() => SwiggyService.updateCart(checkPayload, tid, token, customerId)
-							);
+							upd = await SwiggyService.runWithSession({
+									sid,
+									deviceId,
+									customerId,
+									userId: customerId
+								},
+								() => SwiggyService.updateCart(checkPayload, tid, token, customerId));
 							if (upd?.success && upd?.data?.data) break;
 							const errRaw = typeof upd?.error === 'string' ? upd.error : JSON.stringify(upd?.error || upd?.data || '');
 							lastErr = String(upd?.data?.statusMessage || upd?.error?.statusMessage || errRaw).slice(0, 80);
@@ -1449,7 +1460,13 @@ const initBot = (webAppUrl) => {
 							let profOk = false;
 							try {
 								const profRes = await axios.get('https://profile.swiggy.com/api/v1/referrer/check', {
-									headers: { 'user-agent': 'Swiggy-Android', 'x-channel': 'toing-app', accept: 'application/json', tid, token },
+									headers: {
+										'user-agent': 'Swiggy-Android',
+										'x-channel': 'toing-app',
+										accept: 'application/json',
+										tid,
+										token
+									},
 									timeout: 10000,
 								});
 								if (profRes?.data?.statusCode === 0) profOk = true;
@@ -1467,8 +1484,6 @@ const initBot = (webAppUrl) => {
 								return;
 							}
 						}
-						const makeActive = setFirstActive;
-						if (makeActive) setFirstActive = false;
 						const sessionObj = {
 							mobile: phone,
 							name: userName,
@@ -1478,18 +1493,9 @@ const initBot = (webAppUrl) => {
 							deviceId,
 							customerId,
 						};
-						await AccountRepo.saveOrUpdate({
-							telegramUserId: uid,
-							phone,
-							tid,
-							token,
-							userId: customerId,
-							userName,
-							isActive: makeActive,
-							rawSession: sessionObj,
-						});
 						liveCount++;
 						const d = upd?.data?.data || {};
+						let shouldSave = false;
 						if (d.order_total !== undefined) {
 							const hasNavi = Number(d.coupon_discount_total || 0) > 0 && d.is_coupon_valid !== 0;
 							const fcAmt = Math.max(0, Math.round(Number(d.trade_discount_reward_amount || 0)));
@@ -1507,9 +1513,26 @@ const initBot = (webAppUrl) => {
 							if (!hasNavi && fcAmt === 0) {
 								noOfferJson.push(sessionObj);
 							}
-							offerLines.push(`${phone} | NAVI: ${hasNavi ? 'ON (-₹' + Math.round(Number(d.coupon_discount_total)) + ')' : 'OFF'} | FC: ₹${fcAmt}`);
+							// Only save accounts with NAVI offer OR ₹50 Free Cash to bot/mini-app
+							shouldSave = hasNavi || fcAmt >= 50;
+							offerLines.push(`${phone} | NAVI: ${hasNavi ? 'ON (-₹' + Math.round(Number(d.coupon_discount_total)) + ')' : 'OFF'} | FC: ₹${fcAmt}${shouldSave ? ' | SAVED' : ' | SKIPPED'}`);
 						} else {
-							offerLines.push(`${phone} | NAVI: UNKNOWN | FC: UNKNOWN`);
+							offerLines.push(`${phone} | NAVI: UNKNOWN | FC: UNKNOWN | SKIPPED`);
+						}
+						if (shouldSave) {
+							const makeActive = setFirstActive;
+							if (makeActive) setFirstActive = false;
+							await AccountRepo.saveOrUpdate({
+								telegramUserId: uid,
+								phone,
+								tid,
+								token,
+								userId: customerId,
+								userName,
+								isActive: makeActive,
+								rawSession: sessionObj,
+							});
+							savedCount++;
 						}
 					} catch (e) {
 						failed.push(`${phone} — ${e.message || 'check failed'}`);
@@ -1523,12 +1546,12 @@ const initBot = (webAppUrl) => {
 					await tgApi('editMessageText', {
 						chat_id: chatId,
 						message_id: statusMsgId,
-						text: `⏳ Checking *${checked}/${entries.length}* accounts...\n\n• ✅ Live Added: ${liveCount}\n• 🎟 NAVI ON: ${naviCount} | ⚡ FC: ${fcCount}\n• ❌ Dead / Failed: ${failed.length}`,
+						text: `⏳ Checking *${checked}/${entries.length}* accounts...\n\n• ✅ Added (NAVI/FC50): ${savedCount}\n• 🎟 NAVI ON: ${naviCount} | ⚡ FC: ${fcCount}\n• ❌ Dead / Failed: ${failed.length}`,
 						parse_mode: 'Markdown',
 					}).catch(() => {});
 				}
 			}
-			const summaryText = `✅ *BULK LOGIN COMPLETE!*\n\n• *Total Checked:* ${entries.length}\n• *Live Added:* ${liveCount}\n• *🔥 Both (NAVI + FC50):* ${bothOffersJson.length}\n• *🎟 NAVI ON:* ${naviCount}\n• *⚡ FC Active:* ${fcCount}\n• *🚫 No Offer / Used:* ${noOfferJson.length}\n• *Dead / Failed:* ${failed.length}`;
+			const summaryText = `✅ *BULK LOGIN COMPLETE!*\n\n• *Total Checked:* ${entries.length}\n• *Live Checked:* ${liveCount}\n• *✅ Added to Mini App (NAVI/FC50):* ${savedCount}\n• *🔥 Both (NAVI + FC50):* ${bothOffersJson.length}\n• *🎟 NAVI ON:* ${naviCount}\n• *⚡ FC Active:* ${fcCount}\n• *🚫 Skipped (No Offer / Used):* ${noOfferJson.length}\n• *Dead / Failed:* ${failed.length}`;
 			if (statusMsgId) {
 				await tgApi('editMessageText', {
 					chat_id: chatId,
@@ -1544,58 +1567,22 @@ const initBot = (webAppUrl) => {
 				});
 			}
 			if (offerLines.length > 0) {
-				await tgSendDocument(
-					chatId,
-					'bulk_login_offers.txt',
-					offerLines.join('\n'),
-					`📊 OFFER CHECK REPORT (${liveCount} LIVE | NAVI: ${naviCount} | FC: ${fcCount})`,
-					'text/plain'
-				);
+				await tgSendDocument(chatId, 'bulk_login_offers.txt', offerLines.join('\n'), `📊 OFFER CHECK REPORT (${liveCount} LIVE | NAVI: ${naviCount} | FC: ${fcCount})`, 'text/plain');
 			}
 			if (bothOffersJson.length > 0) {
-				await tgSendDocument(
-					chatId,
-					`NAVI_FC50_BOTH_${bothOffersJson.length}_SESSIONS.json`,
-					JSON.stringify(bothOffersJson, null, 2),
-					`🔥 BOTH NAVI + FC50 — ${bothOffersJson.length} ACCOUNTS`,
-					'application/json'
-				);
+				await tgSendDocument(chatId, `NAVI_FC50_BOTH_${bothOffersJson.length}_SESSIONS.json`, JSON.stringify(bothOffersJson, null, 2), `🔥 BOTH NAVI + FC50 — ${bothOffersJson.length} ACCOUNTS`, 'application/json');
 			}
 			if (naviOnJson.length > 0) {
-				await tgSendDocument(
-					chatId,
-					`NAVI_ON_${naviOnJson.length}_SESSIONS.json`,
-					JSON.stringify(naviOnJson, null, 2),
-					`🎟 NAVI ON — ${naviOnJson.length} ACCOUNTS`,
-					'application/json'
-				);
+				await tgSendDocument(chatId, `NAVI_ON_${naviOnJson.length}_SESSIONS.json`, JSON.stringify(naviOnJson, null, 2), `🎟 NAVI ON — ${naviOnJson.length} ACCOUNTS`, 'application/json');
 			}
 			if (fcActiveJson.length > 0) {
-				await tgSendDocument(
-					chatId,
-					`FC_ACTIVE_${fcActiveJson.length}_SESSIONS.json`,
-					JSON.stringify(fcActiveJson, null, 2),
-					`⚡ FC ACTIVE — ${fcActiveJson.length} ACCOUNTS`,
-					'application/json'
-				);
+				await tgSendDocument(chatId, `FC_ACTIVE_${fcActiveJson.length}_SESSIONS.json`, JSON.stringify(fcActiveJson, null, 2), `⚡ FC ACTIVE — ${fcActiveJson.length} ACCOUNTS`, 'application/json');
 			}
 			if (noOfferJson.length > 0) {
-				await tgSendDocument(
-					chatId,
-					`NO_OFFER_${noOfferJson.length}_SESSIONS.json`,
-					JSON.stringify(noOfferJson, null, 2),
-					`🚫 NO OFFER / USED — ${noOfferJson.length} ACCOUNTS`,
-					'application/json'
-				);
+				await tgSendDocument(chatId, `NO_OFFER_${noOfferJson.length}_SESSIONS.json`, JSON.stringify(noOfferJson, null, 2), `🚫 NO OFFER / USED — ${noOfferJson.length} ACCOUNTS`, 'application/json');
 			}
 			if (failed.length > 0) {
-				await tgSendDocument(
-					chatId,
-					'bulk_login_failed.txt',
-					failed.join('\n'),
-					`❌ ${failed.length} ACCOUNTS WERE DEAD OR COULD NOT BE ADDED`,
-					'text/plain'
-				);
+				await tgSendDocument(chatId, 'bulk_login_failed.txt', failed.join('\n'), `❌ ${failed.length} ACCOUNTS WERE DEAD OR COULD NOT BE ADDED`, 'text/plain');
 			}
 		};
 		// Interactive Wallet Deposit + Admin text input handler
@@ -1612,10 +1599,15 @@ const initBot = (webAppUrl) => {
 					try {
 						let rawContent = '';
 						if (msg.document && msg.document.file_id) {
-							const gf = await tgApi('getFile', { file_id: msg.document.file_id });
+							const gf = await tgApi('getFile', {
+								file_id: msg.document.file_id
+							});
 							const filePath = gf?.result?.file_path;
 							if (!filePath) {
-								await tgApi('sendMessage', { chat_id: chatId, text: '❌ Telegram se file download nahi ho saki.' });
+								await tgApi('sendMessage', {
+									chat_id: chatId,
+									text: '❌ Telegram se file download nahi ho saki.'
+								});
 								return;
 							}
 							const dl = await axios.get(`https://api.telegram.org/file/bot${token}/${filePath}`, {
@@ -1630,7 +1622,10 @@ const initBot = (webAppUrl) => {
 						await processBulkLogin(chatId, uid, rawContent);
 					} catch (err) {
 						console.error('[Telegram Bot Bulk Login Error]:', err.message);
-						await tgApi('sendMessage', { chat_id: chatId, text: '❌ Bulk login error: ' + err.message }).catch(() => {});
+						await tgApi('sendMessage', {
+							chat_id: chatId,
+							text: '❌ Bulk login error: ' + err.message
+						}).catch(() => {});
 					}
 				})();
 				return;
@@ -1868,7 +1863,6 @@ const initBot = (webAppUrl) => {
 			};
 			process.once('SIGTERM', stopHandler);
 			process.once('SIGINT', stopHandler);
-
 			const runPollingWithRetry = async () => {
 				while (!stopping) {
 					try {
