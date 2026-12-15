@@ -272,12 +272,33 @@ const extractUserIdFromTid = (tid = '') => {
 // Helper to get active account credentials for the requesting Telegram user
 const getActiveCreds = async (tgUserId = 'default') => {
 	const active = await AccountRepo.getActive(tgUserId);
-	const tid = active?.tid || '';
+	let tid = active?.tid || '';
 	const userId = active?.userId || extractUserIdFromTid(tid);
 	if (active && userId && !active.userId) active.userId = userId;
 	const raw = active?.rawSession || {};
 	const deviceId = String(raw.deviceId || raw.device_id || raw.swuid || '');
-	const sid = String(raw.sid || '');
+	let sid = String(raw.sid || '');
+	const token = active?.token || '';
+	if (active && tid && token && typeof SwiggyService.ensureToingSession === 'function') {
+		const upg = await SwiggyService.ensureToingSession({ tid, token, sid, deviceId });
+		if (upg?.upgraded && upg.tid) {
+			tid = upg.tid;
+			sid = upg.sid || sid;
+			active.tid = tid;
+			active.rawSession = { ...raw, tid, sid };
+			await AccountRepo.saveOrUpdate({
+				telegramUserId: tgUserId,
+				phone: active.phone,
+				tid,
+				token,
+				userId: active.userId || userId,
+				userName: active.userName || 'Toing User',
+				email: active.email || '',
+				isActive: true,
+				rawSession: active.rawSession,
+			}).catch(() => {});
+		}
+	}
 	if (typeof SwiggyService.setSessionContext === 'function') {
 		SwiggyService.setSessionContext({
 			deviceId,
@@ -288,7 +309,7 @@ const getActiveCreds = async (tgUserId = 'default') => {
 	return {
 		active,
 		tid,
-		token: active?.token || '',
+		token,
 		userId,
 		deviceId,
 		sid,
@@ -444,13 +465,23 @@ router.post('/accounts/import-json', async (req, res) => {
 			parsed = jsonData;
 		}
 		const phone = parsed.phone || parsed.mobile || parsed.userPhone || `imported_${Date.now()}`;
-		const tid = parsed.tid || parsed.TID || '';
+		let tid = parsed.tid || parsed.TID || '';
 		const token = parsed.token || parsed.TOKEN || '';
+		let sid = String(parsed.sid || '');
+		const deviceId = String(parsed.deviceId || parsed.deviceid || parsed.device_id || '').trim();
 		if (!tid && !token) {
 			return res.status(400).json({
 				success: false,
 				error: 'JSON must contain at least "tid" or "token"',
 			});
+		}
+		if (tid && token && typeof SwiggyService.ensureToingSession === 'function') {
+			const upg = await SwiggyService.ensureToingSession({ tid, token, sid, deviceId });
+			if (upg?.upgraded && upg.tid) {
+				tid = upg.tid;
+				sid = upg.sid || sid;
+				parsed = { ...parsed, tid, sid, deviceId: deviceId || parsed.deviceId };
+			}
 		}
 		const accountData = {
 			telegramUserId: getTgUserId(req),

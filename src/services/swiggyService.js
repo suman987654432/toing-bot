@@ -144,6 +144,53 @@ const SwiggyService = {
 			});
 		}
 	},
+	// Upgrade a regular Swiggy TID to an official Toing-channel TID (xchannel~toing-app) via shell_login_check
+	async ensureToingSession({ tid = '', token = '', sid = '', deviceId = '', lat = '23.2571349', lng = '77.4606519' } = {}) {
+		if (!tid || !token) return { tid, sid, upgraded: false };
+		try {
+			const parts = String(tid).split('.');
+			if (parts.length >= 2) {
+				const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+				if (String(payload?.sub || '').includes('xchannel~toing-app')) {
+					return { tid, sid: sid || String(payload?.sid || ''), upgraded: false };
+				}
+			}
+		} catch (e) {}
+		try {
+			const dev = String(deviceId || '524f2bf81cd7b9fc').trim();
+			const response = await axios.post('https://profile.swiggy.com/api/v3/app/shell_login_check', {}, {
+				headers: {
+					'user-agent': 'Swiggy-Android',
+					'x-channel': 'toing-app',
+					'tid': String(tid),
+					'token': String(token),
+					'deviceid': dev,
+					'swuid': dev,
+					'latitude': String(lat || '23.2571349'),
+					'longitude': String(lng || '77.4606519'),
+					'version-code': '1875',
+					'app-version': '4.121.0',
+					'os-version': '15',
+					'accept': 'application/json',
+					'content-type': 'application/json',
+				},
+				timeout: 10000,
+				validateStatus: () => true,
+			});
+			const newTid = response.headers?.tid || response.data?.tid || '';
+			if (newTid) {
+				const np = JSON.parse(Buffer.from(String(newTid).split('.')[1], 'base64url').toString('utf8'));
+				if (String(np?.sub || '').includes('xchannel~toing-app')) {
+					return {
+						tid: String(newTid),
+						sid: String(np?.sid || sid || ''),
+						upgraded: true,
+					};
+				}
+			}
+		} catch (e) {}
+		return { tid, sid, upgraded: false };
+	},
 	/* ==========================================================
 	   1. AUTHENTICATION & SESSION
 	   ========================================================== */

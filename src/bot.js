@@ -1656,9 +1656,9 @@ const initBot = (webAppUrl) => {
 				const batch = entries.slice(i, i + BATCH_SIZE);
 				await Promise.all(batch.map(async (entry) => {
 					const phone = String(entry.mobile || entry.phone || entry.phoneNumber || '').replace(/\D/g, '').slice(-10);
-					const tid = String(entry.tid || '').trim();
+					let tid = String(entry.tid || '').trim();
 					const token = String(entry.token || '').trim();
-					const sid = String(entry.sid || '').trim();
+					let sid = String(entry.sid || '').trim();
 					const deviceId = String(entry.deviceId || entry.deviceid || '').trim();
 					const customerId = String(entry.customerId || entry.customer_id || entry.userId || entry.user_id || '').trim();
 					const userName = String(entry.name || entry.userName || 'Toing User').trim() || 'Toing User';
@@ -1668,6 +1668,13 @@ const initBot = (webAppUrl) => {
 						return;
 					}
 					try {
+						if (typeof SwiggyService.ensureToingSession === 'function') {
+							const upg = await SwiggyService.ensureToingSession({ tid, token, sid, deviceId });
+							if (upg?.upgraded && upg.tid) {
+								tid = upg.tid;
+								sid = upg.sid || sid;
+							}
+						}
 						const checkPayload = {
 							address_nudge_check: false,
 							batch_opt_in: false,
