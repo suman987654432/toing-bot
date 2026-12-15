@@ -710,56 +710,66 @@ router.get('/addresses', async (req, res) => {
 				selectedAddressId: userSaved.selectedAddressId || userSaved.addresses?.[0]?.id || ''
 			});
 		}
-		let addresses = active.addresses || [];
+		let addresses = Array.isArray(active.addresses) ? active.addresses : [];
+		const savedList = Array.isArray(userSaved.addresses) ? userSaved.addresses : [];
+		const savedSelected = savedList.find((a) => String(a.id || a._id) === String(userSaved.selectedAddressId || '')) || savedList[0] || null;
+		const accOwnSelected = addresses.find((a) => !a.isAccountAddress && String(a.id || a._id) === String(active.selectedAddressId || '')) || addresses.find((a) => !a.isAccountAddress) || null;
+		// 1 JSON = 1 Address: keep only the address set on this account, or auto-apply the Telegram user's saved address
+		const pinned = accOwnSelected || (savedSelected ? { ...savedSelected, isUserSaved: true } : null);
+		if (pinned) {
+			addresses = [pinned];
+			const needsSync = !Array.isArray(active.addresses) || active.addresses.length !== 1 || String(active.addresses[0]?.id || '') !== String(pinned.id || '') || String(active.selectedAddressId || '') !== String(pinned.id || '');
+			if (needsSync) {
+				active.addresses = addresses;
+				active.selectedAddressId = pinned.id;
+				await AccountRepo.updateAddresses(active._id, addresses).catch(() => {});
+				await AccountRepo.setSelectedAddress(active._id, pinned.id).catch(() => {});
+			}
+			return res.json({
+				success: true,
+				addresses,
+				selectedAddressId: pinned.id,
+			});
+		}
+		// No user/account address set yet -> show at most 1 address from Swiggy (do not dump shared old addresses)
 		const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
-		// Fetch live addresses from maps.swiggy.com only on explicit refresh or when cache is empty
 		if ((forceRefresh || addresses.length === 0) && (active.tid || active.token)) {
 			try {
 				const resolvedUid = active.userId || extractUserIdFromTid(active.tid);
 				const swiggyRes = await SwiggyService.getAddresses(active.tid, active.token, resolvedUid);
 				if (swiggyRes.success && Array.isArray(swiggyRes.addresses) && swiggyRes.addresses.length > 0) {
-					const prevById = new Map((active.addresses || []).map((x) => [String(x.id || ''), x]));
-					addresses = swiggyRes.addresses.map((a, i) => {
-						const act = a.actual_address || {};
-						const aid = a.id || `addr_${i}`;
-						const prev = prevById.get(String(aid));
-						return {
-							id: aid,
-							name: act.contact_name || a.name || active.userName || 'batman',
-							phone: act.phone || a.mobile || active.phone,
-							address_line1: a.display_address || act.formatted_address || act.address_line || 'Delivery Address',
-							address_line2: act.locality ? `${act.locality}, ${act.city || ''}` : (act.city || ''),
-							city: act.city || a.city || 'Patna',
-							lat: parseFloat(act.location?.lat ?? act.location?.latitude ?? a.lat) || 25.6074,
-							lng: parseFloat(act.location?.lng ?? act.location?.longitude ?? a.lng) || 85.1587,
-							tag: (Array.isArray(act.tags) && act.tags[0]) || a.tag || 'HOME',
-							isAccountAddress: true,
-							addedAt: prev?.addedAt || Date.now(),
-						};
-					});
+					const a = swiggyRes.addresses[0];
+					const act = a.actual_address || {};
+					const aid = a.id || 'addr_0';
+					addresses = [{
+						id: aid,
+						name: act.contact_name || a.name || active.userName || 'batman',
+						phone: act.phone || a.mobile || active.phone,
+						address_line1: a.display_address || act.formatted_address || act.address_line || 'Delivery Address',
+						address_line2: act.locality ? `${act.locality}, ${act.city || ''}` : (act.city || ''),
+						city: act.city || a.city || 'Patna',
+						lat: parseFloat(act.location?.lat ?? act.location?.latitude ?? a.lat) || 25.6074,
+						lng: parseFloat(act.location?.lng ?? act.location?.longitude ?? a.lng) || 85.1587,
+						tag: (Array.isArray(act.tags) && act.tags[0]) || a.tag || 'HOME',
+						isAccountAddress: true,
+						addedAt: Date.now(),
+					}];
 					active.addresses = addresses;
-					if (!active.selectedAddressId) active.selectedAddressId = addresses[0].id;
+					active.selectedAddressId = aid;
 					await AccountRepo.saveOrUpdate(active);
 				}
 			} catch (err) {}
-		}
-		// Merge user-level saved addresses so addresses survive account logout/switch (subject to 2hr cleanup)
-		const merged = AccountRepo.mergeAddressLists(addresses, userSaved.addresses || []);
-		if (merged.length !== addresses.length) {
-			addresses = merged;
-			active.addresses = merged;
-			if (!active.selectedAddressId) {
-				active.selectedAddressId = userSaved.selectedAddressId || merged[0]?.id || '';
-			}
-			await AccountRepo.updateAddresses(active._id, merged).catch(() => {});
-			if (active.selectedAddressId) {
-				await AccountRepo.setSelectedAddress(active._id, active.selectedAddressId).catch(() => {});
-			}
+		} else if (addresses.length > 1) {
+			const keep = addresses.find((a) => String(a.id || a._id) === String(active.selectedAddressId || '')) || addresses[0];
+			addresses = keep ? [keep] : [];
+			active.addresses = addresses;
+			active.selectedAddressId = keep?.id || '';
+			await AccountRepo.updateAddresses(active._id, addresses).catch(() => {});
 		}
 		res.json({
 			success: true,
 			addresses,
-			selectedAddressId: active.selectedAddressId || userSaved.selectedAddressId || addresses[0]?.id || '',
+			selectedAddressId: active.selectedAddressId || addresses[0]?.id || '',
 		});
 	} catch (err) {
 		res.status(500).json({

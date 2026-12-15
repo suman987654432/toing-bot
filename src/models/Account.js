@@ -511,7 +511,7 @@ const AccountRepo = {
     let removedCount = 0;
     const processAcc = async (acc, saveFn) => {
       const list = Array.isArray(acc.addresses) ? acc.addresses : [];
-      const expired = list.filter((a) => a && a.addedAt && Number(a.addedAt) <= cutoff);
+      const expired = list.filter((a) => a && a.addedAt && !a.isUserSaved && String(a.id || a._id) !== String(acc.selectedAddressId || '') && Number(a.addedAt) <= cutoff);
       if (expired.length === 0) return;
       const expiredIds = new Set(expired.map((a) => String(a.id || a._id)));
       acc.addresses = list.filter((a) => !expiredIds.has(String(a.id || a._id)));
@@ -526,17 +526,8 @@ const AccountRepo = {
         }
       }
     };
-    const processUserDoc = async (doc, saveFn) => {
-      const list = Array.isArray(doc.addresses) ? doc.addresses : [];
-      const expired = list.filter((a) => a && a.addedAt && Number(a.addedAt) <= cutoff);
-      if (expired.length === 0) return;
-      const expiredIds = new Set(expired.map((a) => String(a.id || a._id)));
-      doc.addresses = list.filter((a) => !expiredIds.has(String(a.id || a._id)));
-      if (expiredIds.has(String(doc.selectedAddressId))) {
-        doc.selectedAddressId = doc.addresses[0]?.id || '';
-      }
-      removedCount += expired.length;
-      await saveFn();
+    const processUserDoc = async () => {
+      // Keep the Telegram user's saved/default address permanently (never auto-remove)
     };
     if (mongoose.connection.readyState === 1) {
       const accs = await MongooseAccountModel.find({ 'addresses.0': { $exists: true } });
