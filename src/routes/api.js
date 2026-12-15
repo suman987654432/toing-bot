@@ -454,7 +454,8 @@ router.post('/accounts/import-json', async (req, res) => {
 		let parsed = {};
 		if (typeof jsonData === 'string') {
 			try {
-				parsed = JSON.parse(jsonData);
+				const cleaned = jsonData.trim().replace(/,\s*$/, '').replace(/,\s*([}\]])/g, '$1');
+				parsed = JSON.parse(cleaned);
 			} catch (e) {
 				return res.status(400).json({
 					success: false,
