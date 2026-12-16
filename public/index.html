@@ -393,7 +393,8 @@ button svg {
     border-radius: 9px;
   }
   .name-bold {
-    font-size: 16px;
+    font-size: 14px;
+    white-space: nowrap;
   }
   .pro-badge {
     font-size: 9px;
@@ -404,10 +405,10 @@ button svg {
   }
   .active-account-pill {
     padding: 5px 8px;
-    font-size: 11.5px;
+    font-size: 11px;
   }
   #activeAccountPill {
-    max-width: 110px;
+    max-width: 96px;
   }
 }
 
@@ -1750,18 +1751,21 @@ button svg {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 14px;
-  padding: 16px;
+  gap: 12px;
+  padding: 14px;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 18px;
   margin-bottom: 12px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.03);
   transition: transform 0.15s;
+  overflow: hidden;
 }
 
 .dish-item-info {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .dish-item-name {
@@ -1807,6 +1811,8 @@ button svg {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* Right side of dish: Image + ADD pill */

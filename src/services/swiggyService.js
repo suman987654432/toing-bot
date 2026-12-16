@@ -1093,7 +1093,7 @@ const SwiggyService = {
 				if (rawCat.includes('*') || rawCat.length > 30 || rawCat.includes('http') || rawCat.includes('.jpg')) {
 					rawCat = 'Recommended Dishes';
 				}
-				const category = rawCat;
+				const category = rawCat.replace(/^[\s"'`]+|[\s"'`\\]+$/g, '').trim() || 'Recommended Dishes';
 				// Real Dish Image
 				let imageId = '';
 				const imgPath = chunk.match(/((?:FOOD_CATALOG|RX_THUMBNAIL)\/IMAGES\/(?:CMS|VENDOR)\/[A-Za-z0-9_\-\/\.]+(?:\.[a-z]{3,4}|_compressed)?)/i);
@@ -1169,9 +1169,18 @@ const SwiggyService = {
 				if (!price) price = originalPrice || 0;
 				// Only keep originalPrice when the API genuinely reports a higher listing price than final price
 				if (!originalPrice || originalPrice <= price) originalPrice = price;
-				// Description / Allergens info
-				const descMatch = chunk.match(/(?:\||\b)(Allergens:[^\|]+)/i) || chunk.match(/([A-Za-z0-9\s,\.\-]{25,120})(?=\x00|\|)/);
-				const description = descMatch ? descMatch[1].trim() : '';
+				// Description / Allergens info (strip any trailing protobuf tags or image paths)
+				const cleanChunkText = chunk.replace(/[\x00-\x1F\x7F-\xFF]+/g, '|');
+				const descMatch = cleanChunkText.match(/(?:\||\b)(Allergens:[^\|]+)/i) || cleanChunkText.match(/([A-Za-z0-9\s,\.\-]{25,120})(?=\|)/);
+				let description = descMatch ? descMatch[1].trim() : '';
+				if (description) {
+					description = description
+						.split(/(?:FOOD_CATALOG|RX_THUMBNAIL|https?:\/\/)/i)[0]
+						.replace(/\)\*[a-zA-Z0-9]*$/i, '')
+						.replace(/\)\*.*$/, '')
+						.replace(/\s+/g, ' ')
+						.trim();
+				}
 				// Veg / Non-veg
 				const lowerName = name.toLowerCase();
 				const isVeg = !chunk.includes('NONVEG') && !lowerName.includes('chicken') && !lowerName.includes('mutton') && !lowerName.includes('fish') && !lowerName.includes('egg') && !lowerName.includes('wings') && !lowerName.includes('peri peri strips');

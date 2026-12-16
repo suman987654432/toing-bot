@@ -1783,14 +1783,14 @@ const initBot = (webAppUrl) => {
 								naviCount++;
 								naviOnJson.push(sessionObj);
 							}
-							if (fcAmt > 0) {
+							if (fcAmt >= 50) {
 								fcCount++;
 								fcActiveJson.push(sessionObj);
 							}
 							if (hasNavi && fcAmt >= 50) {
 								bothOffersJson.push(sessionObj);
 							}
-							if (!hasNavi && fcAmt === 0) {
+							if (!hasNavi && fcAmt < 50) {
 								noOfferJson.push(sessionObj);
 							}
 							// Only save accounts with NAVI offer OR ₹50 Free Cash to bot/mini-app
