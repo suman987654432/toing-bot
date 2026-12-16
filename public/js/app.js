@@ -4,6 +4,10 @@ if (window.Telegram && window.Telegram.WebApp) {
 	tg.ready();
 	tg.expand();
 }
+function escapeHtml(str) {
+	return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 function tgConfirm(message) {
 	return new Promise((resolve) => {
 		const tg = window.Telegram?.WebApp;
