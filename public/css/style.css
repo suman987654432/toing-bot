@@ -917,16 +917,19 @@ body {
 /* Toast */
 .toast {
   position: fixed;
-  bottom: 80px;
+  top: 66px;
   left: 50%;
   transform: translateX(-50%);
-  background-color: rgba(15, 23, 42, 0.9);
+  background-color: rgba(15, 23, 42, 0.94);
   color: #ffffff;
   padding: 10px 20px;
   border-radius: var(--radius-pill);
   font-size: 13px;
   font-weight: 600;
-  z-index: 100;
+  max-width: calc(100vw - 32px);
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+  z-index: 9999;
 }
 
 .hidden {

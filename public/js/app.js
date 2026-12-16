@@ -589,9 +589,69 @@ async function deleteAccount(id) {
 	}
 }
 
-function toggleAccountDropdown() {
-	switchTab('accounts');
+function closeAccountDropdown() {
+	const menu = document.getElementById('accountDropdownMenu');
+	if (menu) menu.classList.add('hidden');
 }
+
+function renderAccountDropdown() {
+	const menu = document.getElementById('accountDropdownMenu');
+	if (!menu) return;
+	const accs = Array.isArray(state.accounts) ? state.accounts : [];
+	if (accs.length === 0) {
+		menu.innerHTML = `<div class="acc-dd-item" style="justify-content:center; color:#64748b;">No saved accounts</div><div class="acc-dd-manage" onclick="closeAccountDropdown(); switchTab('accounts');">+ Add Account</div>`;
+		return;
+	}
+	menu.innerHTML = accs.map((a) => {
+		const id = escapeHtml(String(a._id || ''));
+		const phone = escapeHtml(String(a.phone || ''));
+		const name = escapeHtml(String(a.userName || 'Toing User'));
+		const activeCls = a.isActive ? ' active' : '';
+		const badge = a.isActive ? '<span style="color:#16a34a; font-size:11px; font-weight:700;">✔ Active</span>' : (a.isUsed ? '<span style="color:#ef4444; font-size:10px; font-weight:700;">Used</span>' : '');
+		return `<div class="acc-dd-item${activeCls}" onclick="selectAccountFromDropdown('${id}')">
+			<div style="min-width:0; overflow:hidden;">
+				<div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">+91 ${phone}</div>
+				<div style="font-size:11px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${name}</div>
+			</div>
+			<div style="flex-shrink:0;">${badge}</div>
+		</div>`;
+	}).join('') + `<div class="acc-dd-manage" onclick="closeAccountDropdown(); switchTab('accounts');">Manage Accounts</div>`;
+}
+
+function selectAccountFromDropdown(id) {
+	closeAccountDropdown();
+	if (!id) return;
+	const cur = (state.accounts || []).find((a) => String(a._id) === String(id));
+	if (cur?.isActive) {
+		showToast(`Active: +91 ${cur.phone}`);
+		return;
+	}
+	switchActiveAccount(id);
+}
+
+function toggleAccountDropdown(ev) {
+	if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+	const menu = document.getElementById('accountDropdownMenu');
+	if (!menu) {
+		switchTab('accounts');
+		return;
+	}
+	if (!menu.classList.contains('hidden')) {
+		closeAccountDropdown();
+		return;
+	}
+	renderAccountDropdown();
+	menu.classList.remove('hidden');
+}
+
+document.addEventListener('click', (e) => {
+	const menu = document.getElementById('accountDropdownMenu');
+	const pill = document.getElementById('activeAccountPill');
+	if (!menu || menu.classList.contains('hidden')) return;
+	if (!menu.contains(e.target) && (!pill || !pill.contains(e.target))) {
+		closeAccountDropdown();
+	}
+});
 // ==========================================
 // 2. ADDRESS MANAGEMENT (MATCHING IMAGE 1)
 // ==========================================

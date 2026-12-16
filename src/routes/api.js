@@ -141,6 +141,22 @@ async function sendOrderPlacedTelegram(tgUserId, orderId, activeAccount = null, 
 }
 // Real geocoding helper (Photon + OpenStreetMap Nominatim for reliable cloud/Render resolution)
 const geocodeAddress = async (queries = []) => {
+	// 0. Try Swiggy Maps Autocomplete first (exact Indian landmarks/hostels/streets)
+	for (const rawQ of queries) {
+		const q = String(rawQ || '').trim();
+		if (!q) continue;
+		try {
+			const sw = await SwiggyService.placeAutocomplete(q);
+			const hit = sw?.success && Array.isArray(sw.suggestions) ? sw.suggestions.find((s) => s.lat && s.lng) : null;
+			if (hit) {
+				return {
+					lat: Number(hit.lat),
+					lng: Number(hit.lng),
+					display: hit.display || hit.title || q,
+				};
+			}
+		} catch (e) {}
+	}
 	const expanded = [];
 	for (const q of queries) {
 		if (!q || !q.trim()) continue;
