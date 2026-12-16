@@ -440,7 +440,7 @@ const AccountRepo = {
       await MongooseUserAddressModel.findOneAndUpdate(
         { telegramUserId: uid },
         { $set: { telegramUserId: uid, addresses: list, selectedAddressId: sel } },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after' }
       );
       return { addresses: list, selectedAddressId: sel };
     }

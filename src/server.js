@@ -11,6 +11,19 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const WEBAPP_URL = process.env.WEBAPP_URL || `http://localhost:${PORT}`;
 
+// Prevent stray promise rejections / errors from crashing Render into 502
+process.on('unhandledRejection', (reason) => {
+  console.error('[UnhandledRejection]:', reason?.message || reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('[UncaughtException]:', err?.message || err);
+});
+
+// Ultra-lightweight health check for Render & UptimeRobot (bypasses gzip/DB)
+app.get('/health', (req, res) => {
+  res.status(200).json({ ok: true, uptime: Math.round(process.uptime()) });
+});
+
 // Built-in lightweight Gzip compression for fast mobile loading over tunnels
 app.use((req, res, next) => {
   const acceptEnc = req.headers['accept-encoding'] || '';

@@ -476,16 +476,9 @@ router.post('/accounts/import-json', async (req, res) => {
 				error: 'JSON must contain at least "tid" or "token"',
 			});
 		}
-		if (tid && token && typeof SwiggyService.ensureToingSession === 'function') {
-			const upg = await SwiggyService.ensureToingSession({ tid, token, sid, deviceId });
-			if (upg?.upgraded && upg.tid) {
-				tid = upg.tid;
-				sid = upg.sid || sid;
-				parsed = { ...parsed, tid, sid, deviceId: deviceId || parsed.deviceId };
-			}
-		}
+		const tgUid = getTgUserId(req);
 		const accountData = {
-			telegramUserId: getTgUserId(req),
+			telegramUserId: tgUid,
 			phone: String(phone).replace(/\D/g, '').slice(-10) || phone,
 			tid,
 			token,
@@ -501,6 +494,20 @@ router.post('/accounts/import-json', async (req, res) => {
 			message: 'Account imported successfully!',
 			account: saved
 		});
+		// Upgrade session to Toing channel in background so JSON import returns instantly
+		if (tid && token && typeof SwiggyService.ensureToingSession === 'function') {
+			SwiggyService.ensureToingSession({ tid, token, sid, deviceId })
+				.then((upg) => {
+					if (upg?.upgraded && upg.tid) {
+						return AccountRepo.saveOrUpdate({
+							...accountData,
+							tid: upg.tid,
+							rawSession: { ...parsed, tid: upg.tid, sid: upg.sid || sid, deviceId: deviceId || parsed.deviceId },
+						});
+					}
+				})
+				.catch((e) => console.warn('[import-json] bg session upgrade skipped:', e.message));
+		}
 	} catch (err) {
 		res.status(500).json({
 			success: false,

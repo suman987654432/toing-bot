@@ -174,7 +174,7 @@ const SwiggyService = {
 					'accept': 'application/json',
 					'content-type': 'application/json',
 				},
-				timeout: 10000,
+				timeout: 4000,
 				validateStatus: () => true,
 			});
 			const newTid = response.headers?.tid || response.data?.tid || '';
@@ -1209,7 +1209,7 @@ const SwiggyService = {
 				const buf = Buffer.from(str, 'latin1');
 				const idRegex = /([0-9]{8,10})\x12/g;
 				let match;
-				while ((match = idRegex.exec(buf.toString('latin1'))) !== null) {
+				while ((match = idRegex.exec(str)) !== null) {
 					const id = match[1];
 					let p = match.index + id.length + 1;
 					if (p >= buf.length) continue;

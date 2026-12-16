@@ -179,7 +179,7 @@ const WalletRepo = {
       const wallet = await WalletModel.findOneAndUpdate(
         { telegramUserId: uid },
         { $inc: { balance: amt, totalDeposited: amt } },
-        { new: true, upsert: true }
+        { returnDocument: 'after', upsert: true }
       );
       return { success: true, balance: wallet.balance };
     }
@@ -218,7 +218,7 @@ const WalletRepo = {
       const updated = await WalletModel.findOneAndUpdate(
         query,
         { $inc: { balance: -amt, totalOrders: 1 } },
-        { new: true, upsert: amt === 0 }
+        { returnDocument: 'after', upsert: amt === 0 }
       );
       if (!updated) {
         return { success: false, error: 'Insufficient wallet balance' };
@@ -260,7 +260,7 @@ const WalletRepo = {
       const updated = await WalletModel.findOneAndUpdate(
         { telegramUserId: uid },
         { $inc: { balance: amt, totalOrders: -1 } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       await WalletTxnModel.create({
         telegramUserId: uid,
@@ -303,7 +303,7 @@ const WalletRepo = {
       await WalletModel.findOneAndUpdate(
         { telegramUserId: uid },
         { $set: { balance: nextBal } },
-        { new: true, upsert: true }
+        { returnDocument: 'after', upsert: true }
       );
       await WalletTxnModel.create({
         telegramUserId: uid,
