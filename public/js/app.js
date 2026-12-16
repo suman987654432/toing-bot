@@ -1491,8 +1491,9 @@ function renderMenuItems() {
 			const qty = cartMatches.reduce((sum, ci) => sum + ci.quantity, 0);
 			const primaryCartId = cartMatches[0]?.id || item.id;
 			const discountPct = (item.originalPrice && item.originalPrice > item.price) ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100) : 0;
+			const isOutOfStock = item.inStock === false;
 			chunk += `
-        <div class="dish-item-card">
+        <div class="dish-item-card" style="${isOutOfStock ? 'opacity:0.62;' : ''}">
           <div class="dish-item-info">
             <div class="${item.isVeg ? 'veg-symbol' : 'nonveg-symbol'}">
               <div class="${item.isVeg ? 'veg-symbol-dot' : 'nonveg-symbol-dot'}"></div>
@@ -1503,12 +1504,15 @@ function renderMenuItems() {
               ${item.originalPrice && item.originalPrice > item.price ? `<span class="dish-orig-price">₹${item.originalPrice}</span>` : ''}
               ${discountPct > 0 ? `<span class="dish-discount-pct">${discountPct}% OFF</span>` : ''}
             </div>
+            ${isOutOfStock ? `<div style="margin-top:4px; display:inline-block; font-size:11px; font-weight:700; color:#be185d; background:#fdf2f8; padding:2px 8px; border-radius:6px;">${escapeHtml(item.nextAvailableText || 'Currently unavailable')}</div>` : ''}
             ${item.description ? `<div class="dish-item-desc">${item.description}</div>` : ''}
           </div>
           <div class="dish-img-action-wrap">
-            ${item.imageUrl ? `<img class="dish-thumb-img" loading="lazy" decoding="async" src="${item.imageUrl}" alt="${item.name}" onerror="if(!this.dataset.retried){this.dataset.retried='1'; this.src=this.src.replace('media-assets.swiggy.com', 'toing-media-assets.swiggy.com');}" />` : '<div class="dish-thumb-empty"></div>'}
+            ${item.imageUrl ? `<img class="dish-thumb-img" style="${isOutOfStock ? 'filter:grayscale(1);' : ''}" loading="lazy" decoding="async" src="${item.imageUrl}" alt="${item.name}" onerror="if(!this.dataset.retried){this.dataset.retried='1'; this.src=this.src.replace('media-assets.swiggy.com', 'toing-media-assets.swiggy.com');}" />` : '<div class="dish-thumb-empty"></div>'}
             <div class="dish-btn-overlay">
-              ${qty > 0 ? `
+              ${isOutOfStock ? `
+                <button class="dish-add-pill-btn" disabled style="background:#e2e8f0; color:#64748b; border-color:#cbd5e1; cursor:not-allowed; font-size:11px;">Unavailable</button>
+              ` : (qty > 0 ? `
                 <div class="qty-counter-pill" id="qty-pill-${item.id}">
                   <button class="qty-btn" onclick="updateCartQty('${primaryCartId}', -1)">−</button>
                   <span>${qty}</span>
@@ -1516,9 +1520,9 @@ function renderMenuItems() {
                 </div>
               ` : `
                 <button class="dish-add-pill-btn" id="btn-add-${item.id}" onclick="handleAddToCart('${item.id}')">ADD</button>
-              `}
+              `)}
             </div>
-            ${item.customisable ? '<div class="dish-customisable-sub">Customisable</div>' : ''}
+            ${!isOutOfStock && item.customisable ? '<div class="dish-customisable-sub">Customisable</div>' : ''}
           </div>
         </div>
       `;

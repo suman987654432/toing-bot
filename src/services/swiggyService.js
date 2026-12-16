@@ -1084,7 +1084,9 @@ const SwiggyService = {
 			let pos = 0;
 			while ((pos = str.indexOf(dishMarker, pos)) !== -1) {
 				const nextDishPos = str.indexOf(dishMarker, pos + dishMarker.length);
-				const endPos = nextDishPos !== -1 ? Math.min(nextDishPos, pos + 1800) : pos + 1800;
+				const fullEndPos = nextDishPos !== -1 ? nextDishPos : Math.min(str.length, pos + 6000);
+				const fullChunk = str.slice(pos, fullEndPos);
+				const endPos = Math.min(fullEndPos, pos + 1800);
 				const chunk = str.slice(pos, endPos);
 				const words = chunk.replace(/[\x00-\x1F\x7F-\xFF]+/g, '|').split('|').map((w) => w.trim()).filter((w) => w.length >= 2);
 				const id = (words[1] && /^[0-9]{6,10}$/.test(words[1])) ? words[1] : (chunk.match(/([0-9]{7,10})/)?.[1] || '');
@@ -1170,7 +1172,7 @@ const SwiggyService = {
 				// Only keep originalPrice when the API genuinely reports a higher listing price than final price
 				if (!originalPrice || originalPrice <= price) originalPrice = price;
 				// Description / Allergens info (strip any trailing protobuf tags or image paths)
-				const cleanChunkText = chunk.replace(/[\x00-\x1F\x7F-\xFF]+/g, '|');
+				const cleanChunkText = chunk.replace(/[\x00-\x1F\x7F-\xFF]+/g, '|').replace(/swiggy\.presentation\.food\.v2\.Dish/g, '');
 				const descMatch = cleanChunkText.match(/(?:\||\b)(Allergens:[^\|]+)/i) || cleanChunkText.match(/([A-Za-z0-9\s,\.\-]{25,120})(?=\|)/);
 				let description = descMatch ? descMatch[1].trim() : '';
 				if (description) {
@@ -1181,6 +1183,10 @@ const SwiggyService = {
 						.replace(/\s+/g, ' ')
 						.trim();
 				}
+				// Availability / "Next available at ..." detection across full dish chunk (including addons)
+				const unavailMatch = fullChunk.match(/Next available(?: at)?\s+[^\x00-\x1F\x7F-\xFF]{2,45}|Currently unavailable|Out of stock/i);
+				const nextAvailableText = unavailMatch ? unavailMatch[0].replace(/[\x00-\x1F\x7F-\xFF]+/g, '').trim() : '';
+				const inStock = !nextAvailableText;
 				// Veg / Non-veg
 				const lowerName = name.toLowerCase();
 				const isVeg = !chunk.includes('NONVEG') && !lowerName.includes('chicken') && !lowerName.includes('mutton') && !lowerName.includes('fish') && !lowerName.includes('egg') && !lowerName.includes('wings') && !lowerName.includes('peri peri strips');
@@ -1196,6 +1202,8 @@ const SwiggyService = {
 						price: finalPrice,
 						originalPrice: finalOrigPrice,
 						isVeg,
+						inStock,
+						nextAvailableText,
 						description,
 						imageUrl: imageId ? `https://media-assets.swiggy.com/swiggy/image/upload/fl_lossy,f_auto,q_auto,w_300,h_300,c_fit/${imageId}` : '',
 						customisable: addonGroups.length > 0,
