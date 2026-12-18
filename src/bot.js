@@ -1644,6 +1644,8 @@ const initBot = (webAppUrl) => {
 			let savedCount = 0;
 			let naviCount = 0;
 			let fcCount = 0;
+			let unknownCount = 0;
+			let unknownSampleErr = '';
 			let checked = 0;
 			const failed = [];
 			const offerLines = [];
@@ -1651,7 +1653,7 @@ const initBot = (webAppUrl) => {
 			const fcActiveJson = [];
 			const bothOffersJson = [];
 			const noOfferJson = [];
-			const BATCH_SIZE = 5;
+			const BATCH_SIZE = 3;
 			for (let i = 0; i < entries.length; i += BATCH_SIZE) {
 				const batch = entries.slice(i, i + BATCH_SIZE);
 				await Promise.all(batch.map(async (entry) => {
@@ -1728,7 +1730,7 @@ const initBot = (webAppUrl) => {
 								isDead = true;
 								break;
 							}
-							if (attempt === 0) await new Promise((r) => setTimeout(r, 800));
+							if (attempt === 0) await new Promise((r) => setTimeout(r, 1500));
 						}
 						if (isDead) {
 							failed.push(`${phone} — session dead/expired`);
@@ -1797,7 +1799,9 @@ const initBot = (webAppUrl) => {
 							shouldSave = hasNavi || fcAmt >= 50;
 							offerLines.push(`${phone} | NAVI: ${hasNavi ? 'ON (-₹' + Math.round(Number(d.coupon_discount_total)) + ')' : 'OFF'} | FC: ₹${fcAmt}${shouldSave ? ' | SAVED' : ' | SKIPPED'}`);
 						} else {
-							offerLines.push(`${phone} | NAVI: UNKNOWN | FC: UNKNOWN | SKIPPED`);
+							unknownCount++;
+							if (!unknownSampleErr && lastErr) unknownSampleErr = lastErr;
+							offerLines.push(`${phone} | NAVI: UNKNOWN | FC: UNKNOWN | ERROR: ${lastErr || 'cart check failed'}`);
 						}
 						if (shouldSave) {
 							const makeActive = setFirstActive;
@@ -1820,7 +1824,7 @@ const initBot = (webAppUrl) => {
 					checked++;
 				}));
 				if (i + BATCH_SIZE < entries.length) {
-					await new Promise((r) => setTimeout(r, 300));
+					await new Promise((r) => setTimeout(r, 600));
 				}
 				if (statusMsgId && (checked % 15 === 0 || checked === entries.length)) {
 					await tgApi('editMessageText', {
@@ -1831,7 +1835,9 @@ const initBot = (webAppUrl) => {
 					}).catch(() => {});
 				}
 			}
-			const summaryText = `✅ *BULK LOGIN COMPLETE!*\n\n• *Total Checked:* ${entries.length}\n• *Live Checked:* ${liveCount}\n• *✅ Added to Mini App (NAVI/FC50):* ${savedCount}\n• *🔥 Both (NAVI + FC50):* ${bothOffersJson.length}\n• *🎟 NAVI ON:* ${naviCount}\n• *⚡ FC Active:* ${fcCount}\n• *🚫 Skipped (No Offer / Used):* ${noOfferJson.length}\n• *Dead / Failed:* ${failed.length}`;
+			const unknownLine = unknownCount > 0 ? `\n• *⚠️ Offer Check Failed (Cart API):* ${unknownCount}` : '';
+			const unknownNote = unknownCount > 0 && unknownSampleErr ? `\n\n⚠️ *Cart API Error:* \`${unknownSampleErr.replace(/`/g, "'")}\`` : '';
+			const summaryText = `✅ *BULK LOGIN COMPLETE!*\n\n• *Total Checked:* ${entries.length}\n• *Live Checked:* ${liveCount}\n• *✅ Added to Mini App (NAVI/FC50):* ${savedCount}\n• *🔥 Both (NAVI + FC50):* ${bothOffersJson.length}\n• *🎟 NAVI ON:* ${naviCount}\n• *⚡ FC Active:* ${fcCount}\n• *🚫 Skipped (No Offer / Used):* ${noOfferJson.length}${unknownLine}\n• *Dead / Failed:* ${failed.length}${unknownNote}`;
 			if (statusMsgId) {
 				await tgApi('editMessageText', {
 					chat_id: chatId,
