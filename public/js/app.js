@@ -1317,6 +1317,120 @@ if (inputSearchQuery) {
 // ==========================================
 // 3.5. RESTAURANT MENU & FOOD CATALOG (1:1 TOING PRO)
 // ==========================================
+function normalizeBrandName(name) {
+	return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+function getOutletCacheKey(rest) {
+	const lat = Number(state.selectedAddress?.lat || 25.6074).toFixed(4);
+	const lng = Number(state.selectedAddress?.lng || 85.1587).toFixed(4);
+	return `${normalizeBrandName(rest?.name)}:${lat},${lng}`;
+}
+function filterMatchingOutlets(list, rest) {
+	const target = normalizeBrandName(rest?.name);
+	const map = new Map();
+	if (rest?.id) map.set(String(rest.id), rest);
+	for (const r of (list || [])) {
+		if (!r?.id) continue;
+		const rn = normalizeBrandName(r.name);
+		if (!target || !rn || rn === target || rn.includes(target) || target.includes(rn)) {
+			const existing = map.get(String(r.id));
+			map.set(String(r.id), existing ? { ...existing, ...r } : r);
+		}
+	}
+	return Array.from(map.values());
+}
+function updateOutletBadgeCount(rest, outlets = null) {
+	const badgeEl = document.getElementById('menuOutletBadge');
+	if (!badgeEl) return;
+	const list = outlets || filterMatchingOutlets(state.lastRestaurants, rest);
+	const otherCount = Math.max(0, list.filter((r) => String(r.id) !== String(rest?.id)).length);
+	badgeEl.textContent = otherCount > 0 ? `OUTLET • ${otherCount} MORE` : 'OUTLET';
+}
+async function fetchRestaurantOutlets(rest) {
+	state.outletCache = state.outletCache || {};
+	const key = getOutletCacheKey(rest);
+	if (state.outletCache[key]) return state.outletCache[key];
+	const lat = state.selectedAddress?.lat || 25.6074;
+	const lng = state.selectedAddress?.lng || 85.1587;
+	const q = String(rest?.name || '').trim();
+	if (!q) return filterMatchingOutlets(state.lastRestaurants, rest);
+	const res = await fetch(`/api/restaurants?q=${encodeURIComponent(q)}&lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`);
+	const data = await res.json();
+	const combined = filterMatchingOutlets([...(state.lastRestaurants || []), ...(data.restaurants || [])], rest);
+	state.outletCache[key] = combined;
+	return combined;
+}
+async function prefetchRestaurantOutlets(rest) {
+	try {
+		const outlets = await fetchRestaurantOutlets(rest);
+		if (String(state.selectedRestaurant?.id) === String(rest?.id)) {
+			updateOutletBadgeCount(rest, outlets);
+		}
+	} catch (_) {}
+}
+async function openOutletPicker() {
+	const rest = state.selectedRestaurant;
+	if (!rest) return;
+	const modal = document.getElementById('modalOutletPicker');
+	const titleEl = document.getElementById('outletPickerTitle');
+	const listEl = document.getElementById('outletPickerList');
+	if (!modal || !listEl) return;
+	if (titleEl) titleEl.textContent = `📍 ${rest.name || 'Select Outlet'}`;
+	modal.classList.remove('hidden');
+	listEl.innerHTML = '<div style="padding:16px; text-align:center; color:var(--text-muted); font-size:13px;">Loading outlets...</div>';
+	try {
+		const outlets = await fetchRestaurantOutlets(rest);
+		updateOutletBadgeCount(rest, outlets);
+		outlets.sort((a, b) => {
+			if (String(a.id) === String(rest.id)) return -1;
+			if (String(b.id) === String(rest.id)) return 1;
+			const openDiff = (b.isOpen === false ? 0 : 1) - (a.isOpen === false ? 0 : 1);
+			if (openDiff !== 0) return openDiff;
+			return (parseFloat(a.distance) || 999) - (parseFloat(b.distance) || 999);
+		});
+		if (outlets.length <= 1) {
+			listEl.innerHTML = `<div style="padding:14px; text-align:center; color:var(--text-muted); font-size:13px;">Only 1 outlet (${escapeHtml(rest.areaName || 'Current')}) found near this address.</div>`;
+			return;
+		}
+		listEl.innerHTML = outlets.map((o) => {
+			const isCurrent = String(o.id) === String(rest.id);
+			const isClosed = o.isOpen === false;
+			return `
+				<div onclick="switchOutlet('${escapeHtml(String(o.id))}')" style="padding:11px 12px; border-radius:12px; border:1.5px solid ${isCurrent ? 'var(--accent-primary, #7c3aed)' : 'var(--border-color)'}; background:${isCurrent ? 'rgba(124,58,237,0.08)' : 'var(--bg-card)'}; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:10px; opacity:${isClosed ? '0.6' : '1'};">
+					<div style="min-width:0;">
+						<div style="font-weight:700; font-size:13.5px; color:var(--text-main); display:flex; align-items:center; gap:6px;">
+							<span>${escapeHtml(o.areaName || 'Outlet')}</span>
+							${isCurrent ? '<span style="font-size:10px; padding:2px 6px; border-radius:999px; background:#7c3aed; color:#fff;">CURRENT</span>' : ''}
+							${isClosed ? '<span style="font-size:10px; padding:2px 6px; border-radius:999px; background:#ef4444; color:#fff;">CLOSED</span>' : ''}
+						</div>
+						<div style="font-size:12px; color:var(--text-muted); margin-top:2px;">★ ${escapeHtml(String(o.avgRating || '4.1'))} • ${escapeHtml(String(o.deliveryTime || '25-30 mins'))}</div>
+					</div>
+					<div style="text-align:right; flex-shrink:0;">
+						<div style="font-size:12px; font-weight:700; color:var(--text-main);">${escapeHtml(String(o.distance || '2.1 KM'))}</div>
+						<div style="font-size:11px; color:${isCurrent ? '#7c3aed' : 'var(--text-muted)'};">${isCurrent ? 'Selected' : 'Switch →'}</div>
+					</div>
+				</div>
+			`;
+		}).join('');
+	} catch (err) {
+		listEl.innerHTML = '<div style="padding:14px; text-align:center; color:#ef4444; font-size:13px;">Failed to load outlets.</div>';
+	}
+}
+function switchOutlet(id) {
+	closeModal('modalOutletPicker');
+	const rest = state.selectedRestaurant;
+	if (!rest || String(id) === String(rest.id)) return;
+	const key = getOutletCacheKey(rest);
+	const cached = state.outletCache?.[key] || [];
+	const target = cached.find((o) => String(o.id) === String(id));
+	if (target) {
+		state.lastRestaurants = state.lastRestaurants || [];
+		if (!state.lastRestaurants.some((r) => String(r.id) === String(id))) {
+			state.lastRestaurants.push(target);
+		}
+	}
+	selectRestaurant(id);
+}
 function selectRestaurant(id, encName, encArea, isOpen = true) {
 	const rest = (state.lastRestaurants || []).find((r) => String(r.id) === String(id)) || {
 		id,
@@ -1338,12 +1452,14 @@ function selectRestaurant(id, encName, encArea, isOpen = true) {
 	const outletLocEl = document.getElementById('menuOutletLoc');
 	if (outletLocEl) {
 		const area = rest.areaName || state.selectedAddress?.city || 'Outlet';
-		outletLocEl.innerHTML = `${area} <span>⌄</span>`;
+		outletLocEl.innerHTML = `${escapeHtml(area)} <span>⌄</span>`;
 	}
 	const outletDistEl = document.getElementById('menuOutletDist');
 	if (outletDistEl) outletDistEl.textContent = rest.distance || '2.1 KM';
 	const outletSlaEl = document.getElementById('menuOutletSla');
 	if (outletSlaEl) outletSlaEl.textContent = rest.deliveryTime || '25-30 mins';
+	updateOutletBadgeCount(rest);
+	prefetchRestaurantOutlets(rest);
 	// 2. Reset filters
 	state.menuVegFilter = false;
 	state.menuDishQuery = '';

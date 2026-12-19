@@ -3761,13 +3761,13 @@ button:disabled {
               <span class="hero-rating-badge" id="menuRestRating">★ 4.1</span>
             </div>
           </div>
-          <div class="hero-floating-outlet-card">
+          <div class="hero-floating-outlet-card" onclick="openOutletPicker()" style="cursor:pointer;" title="Switch Outlet">
             <div class="outlet-left">
               <div class="outlet-icon-box">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h16v2H4zm0 4h16l-1 12H5L4 8zm3 2v8h2v-8H7zm4 0v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg>
               </div>
               <div class="outlet-text">
-                <div class="outlet-badge">OUTLET • 4 MORE</div>
+                <div class="outlet-badge" id="menuOutletBadge">OUTLET</div>
                 <div class="outlet-location" id="menuOutletLoc">Outlet <span>⌄</span></div>
               </div>
             </div>
@@ -4270,6 +4270,18 @@ button:disabled {
         <div id="orderModalBody" style="font-size:13px; color:var(--text-main); line-height:1.5;">
           Loading live order status...
         </div>
+      </div>
+    </div>
+
+    <!-- Modal Outlet Picker -->
+    <div class="modal-overlay hidden" id="modalOutletPicker" onclick="if(event.target===this) closeModal('modalOutletPicker')">
+      <div class="modal-box" style="max-height:78vh; display:flex; flex-direction:column;">
+        <div class="modal-header">
+          <h3 id="outletPickerTitle">📍 Select Outlet</h3>
+          <button class="modal-close" onclick="closeModal('modalOutletPicker')">✕</button>
+        </div>
+        <p class="modal-sub" id="outletPickerSub">Choose an outlet near your delivery address:</p>
+        <div id="outletPickerList" style="overflow-y:auto; display:flex; flex-direction:column; gap:8px; max-height:52vh;"></div>
       </div>
     </div>
 
