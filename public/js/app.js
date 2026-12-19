@@ -1352,9 +1352,15 @@ async function fetchRestaurantOutlets(rest) {
 	if (state.outletCache[key]) return state.outletCache[key];
 	const lat = state.selectedAddress?.lat || 25.6074;
 	const lng = state.selectedAddress?.lng || 85.1587;
+	const city = state.selectedAddress?.city || '';
 	const q = String(rest?.name || '').trim();
 	if (!q) return filterMatchingOutlets(state.lastRestaurants, rest);
-	const res = await fetch(`/api/restaurants?q=${encodeURIComponent(q)}&lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`);
+	const res = await fetch('/api/search', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ query: q, lat, lng, city }),
+	});
+	if (!res.ok) throw new Error(`HTTP ${res.status}`);
 	const data = await res.json();
 	const combined = filterMatchingOutlets([...(state.lastRestaurants || []), ...(data.restaurants || [])], rest);
 	state.outletCache[key] = combined;
