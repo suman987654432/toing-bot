@@ -1275,9 +1275,42 @@ const SwiggyService = {
 					}
 				}
 			}
+			// Extract sibling/nearby outlets from Swiggy menu JSON (nearestOutletNudge)
+			const outlets = [];
+			try {
+				const utf8Str = Buffer.isBuffer(response.data) ? response.data.toString('utf8') : str;
+				const nudgeMatches = utf8Str.matchAll(/"siblingOutlet"\s*:\s*\{/g);
+				for (const m of nudgeMatches) {
+					const start = m.index + m[0].length - 1;
+					let depth = 0, inStr = false, esc = false, end = -1;
+					for (let k = start; k < Math.min(utf8Str.length, start + 3000); k++) {
+						const ch = utf8Str[k];
+						if (esc) { esc = false; continue; }
+						if (ch === '\\') { esc = true; continue; }
+						if (ch === '"') { inStr = !inStr; continue; }
+						if (!inStr) {
+							if (ch === '{') depth++;
+							else if (ch === '}') { depth--; if (depth === 0) { end = k + 1; break; } }
+						}
+					}
+					if (end !== -1) {
+						const sib = JSON.parse(utf8Str.slice(start, end));
+						if (sib?.id && !outlets.some((o) => String(o.id) === String(sib.id))) {
+							outlets.push({
+								id: String(sib.id),
+								areaName: sib.areaName || 'Nearby Outlet',
+								distance: sib.sla?.lastMileTravelString || (sib.sla?.lastMileTravel ? `${sib.sla.lastMileTravel} km` : ''),
+								deliveryTime: sib.sla?.slaString ? sib.sla.slaString.toLowerCase() : (sib.sla?.deliveryTime ? `${sib.sla.deliveryTime} mins` : ''),
+								isOpen: sib.availability?.opened !== false && !sib.availability?.restaurantClosedMeta?.title,
+							});
+						}
+					}
+				}
+			} catch (_) {}
 			return {
 				success: true,
 				items: dishes,
+				outlets,
 				data: response.data,
 			};
 		} catch (error) {

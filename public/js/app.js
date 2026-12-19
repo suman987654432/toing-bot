@@ -1500,6 +1500,20 @@ async function loadRestaurantMenu(restaurantId, restObj = {}) {
 		const data = await res.json();
 		const rest = data.restaurant || restObj;
 		const items = data.items || [];
+		const menuOutlets = (data.outlets || []).map((o) => ({
+			...o,
+			name: rest.name || restObj.name || '',
+			imageUrl: rest.imageUrl || restObj.imageUrl || '',
+			avgRating: rest.avgRating || restObj.avgRating || '4.1',
+			cuisines: rest.cuisines || restObj.cuisines || '',
+		}));
+		if (menuOutlets.length > 0) {
+			state.outletCache = state.outletCache || {};
+			const key = getOutletCacheKey(rest);
+			const merged = filterMatchingOutlets([...(state.outletCache[key] || []), ...menuOutlets], rest);
+			state.outletCache[key] = merged;
+			updateOutletBadgeCount(rest, merged);
+		}
 		state.currentMenu = {
 			restaurant: rest,
 			items

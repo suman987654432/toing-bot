@@ -296,12 +296,21 @@ const getActiveCreds = async (tgUserId = 'default') => {
 	let sid = String(raw.sid || '');
 	const token = active?.token || '';
 	if (active && tid && token && typeof SwiggyService.ensureToingSession === 'function') {
-		const upg = await SwiggyService.ensureToingSession({ tid, token, sid, deviceId });
+		const upg = await SwiggyService.ensureToingSession({
+			tid,
+			token,
+			sid,
+			deviceId
+		});
 		if (upg?.upgraded && upg.tid) {
 			tid = upg.tid;
 			sid = upg.sid || sid;
 			active.tid = tid;
-			active.rawSession = { ...raw, tid, sid };
+			active.rawSession = {
+				...raw,
+				tid,
+				sid
+			};
 			await AccountRepo.saveOrUpdate({
 				telegramUserId: tgUserId,
 				phone: active.phone,
@@ -512,17 +521,25 @@ router.post('/accounts/import-json', async (req, res) => {
 		});
 		// Upgrade session to Toing channel in background so JSON import returns instantly
 		if (tid && token && typeof SwiggyService.ensureToingSession === 'function') {
-			SwiggyService.ensureToingSession({ tid, token, sid, deviceId })
-				.then((upg) => {
-					if (upg?.upgraded && upg.tid) {
-						return AccountRepo.saveOrUpdate({
-							...accountData,
+			SwiggyService.ensureToingSession({
+				tid,
+				token,
+				sid,
+				deviceId
+			}).then((upg) => {
+				if (upg?.upgraded && upg.tid) {
+					return AccountRepo.saveOrUpdate({
+						...accountData,
+						tid: upg.tid,
+						rawSession: {
+							...parsed,
 							tid: upg.tid,
-							rawSession: { ...parsed, tid: upg.tid, sid: upg.sid || sid, deviceId: deviceId || parsed.deviceId },
-						});
-					}
-				})
-				.catch((e) => console.warn('[import-json] bg session upgrade skipped:', e.message));
+							sid: upg.sid || sid,
+							deviceId: deviceId || parsed.deviceId
+						},
+					});
+				}
+			}).catch((e) => console.warn('[import-json] bg session upgrade skipped:', e.message));
 		}
 	} catch (err) {
 		res.status(500).json({
@@ -734,16 +751,17 @@ router.get('/addresses', async (req, res) => {
 			});
 		}
 		let addresses = Array.isArray(active.addresses) ? active.addresses : [];
-		const savedList = (Array.isArray(userSaved.addresses) ? userSaved.addresses : []).map((a) => ({ ...a, isUserSaved: true }));
+		const savedList = (Array.isArray(userSaved.addresses) ? userSaved.addresses : []).map((a) => ({
+			...a,
+			isUserSaved: true
+		}));
 		const accOwnList = addresses.filter((a) => !a.isAccountAddress);
 		// Keep ALL of the Telegram user's own saved addresses (never dump shared Swiggy ACCOUNT ADDRESS entries)
 		if (savedList.length > 0 || accOwnList.length > 0) {
 			const mergedOwn = AccountRepo.mergeAddressLists(accOwnList, savedList);
 			const activeSel = String(active.selectedAddressId || '');
 			const savedSel = String(userSaved.selectedAddressId || '');
-			const pickedId = mergedOwn.some((a) => String(a.id || a._id) === activeSel)
-				? activeSel
-				: (mergedOwn.some((a) => String(a.id || a._id) === savedSel) ? savedSel : (mergedOwn[0]?.id || ''));
+			const pickedId = mergedOwn.some((a) => String(a.id || a._id) === activeSel) ? activeSel : (mergedOwn.some((a) => String(a.id || a._id) === savedSel) ? savedSel : (mergedOwn[0]?.id || ''));
 			const prevIds = addresses.map((a) => String(a.id || '')).join(',');
 			const nextIds = mergedOwn.map((a) => String(a.id || '')).join(',');
 			if (prevIds !== nextIds || String(active.selectedAddressId || '') !== String(pickedId)) {
@@ -1357,12 +1375,15 @@ router.get('/menu/:restaurantId', async (req, res) => {
 			lng = selected?.lng || 85.1587;
 		}
 		const defaultCity = selected?.city || 'Patna';
-		const menuKey = `menu:${restaurantId}:${Number(lat).toFixed(4)},${Number(lng).toFixed(4)}`;
-		let items = getBrowseCache(menuKey);
-		if (!items) {
+		const menuKey = `menuv2:${restaurantId}:${Number(lat).toFixed(4)},${Number(lng).toFixed(4)}`;
+		let cachedMenu = getBrowseCache(menuKey);
+		if (!cachedMenu) {
 			const swiggyResult = await SwiggyService.getMenu(restaurantId, lat, lng, tid, token);
-			items = swiggyResult.items || [];
-			if (items.length > 0) setBrowseCache(menuKey, items);
+			cachedMenu = {
+				items: swiggyResult.items || [],
+				outlets: swiggyResult.outlets || [],
+			};
+			if (cachedMenu.items.length > 0) setBrowseCache(menuKey, cachedMenu);
 		}
 		res.json({
 			success: true,
@@ -1376,7 +1397,8 @@ router.get('/menu/:restaurantId', async (req, res) => {
 				cuisines: req.query.cuisines || '',
 				imageUrl: req.query.imageUrl || '',
 			},
-			items,
+			items: cachedMenu.items,
+			outlets: cachedMenu.outlets || [],
 		});
 	} catch (err) {
 		res.status(500).json({
