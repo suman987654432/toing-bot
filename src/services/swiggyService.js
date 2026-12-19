@@ -1122,7 +1122,7 @@ const SwiggyService = {
 					if (chunkBuf[i] === 0x45 && chunkBuf[i + 5] === 0x4D) {
 						const vOrig = Math.round(chunkBuf.readFloatLE(i + 1) / 100);
 						const vFinal = Math.round(chunkBuf.readFloatLE(i + 6) / 100);
-						if (vFinal >= 15 && vFinal <= 3500 && vOrig >= vFinal && vOrig <= 5000) {
+						if (vFinal >= 1 && vFinal <= 3500 && vOrig >= vFinal && vOrig <= 5000) {
 							originalPrice = vOrig;
 							price = vFinal;
 							break;
@@ -1134,26 +1134,26 @@ const SwiggyService = {
 						const tag = chunkBuf[i];
 						if (tag === 0x4D && !price) {
 							const val = Math.round(chunkBuf.readFloatLE(i + 1) / 100);
-							if (val >= 15 && val <= 3500) price = val;
+							if (val >= 1 && val <= 3500) price = val;
 						} else if (tag === 0x45 && !originalPrice) {
 							const val = Math.round(chunkBuf.readFloatLE(i + 1) / 100);
-							if (val >= 15 && val <= 5000) originalPrice = val;
+							if (val >= 1 && val <= 5000) originalPrice = val;
 						}
 					}
 				}
 				// 2. Fallback: Swiggy final/listing price string match (only if 0x4D/0x45 missing)
 				if (!price) {
-					const mFinal = chunk.match(/swiggy_final_price[^\d]+([0-9]{4,6})/);
+					const mFinal = chunk.match(/swiggy_final_price[^\d]+([0-9]{3,6})/);
 					if (mFinal) {
 						const p = Math.round(parseInt(mFinal[1], 10) / 100);
-						if (p >= 15 && p <= 3500) price = p;
+						if (p >= 1 && p <= 3500) price = p;
 					}
 				}
 				if (!originalPrice) {
-					const mList = chunk.match(/swiggy_listing_price[^\d]+([0-9]{4,6})/);
+					const mList = chunk.match(/swiggy_listing_price[^\d]+([0-9]{3,6})/);
 					if (mList) {
 						const op = Math.round(parseInt(mList[1], 10) / 100);
-						if (op >= (price || 15)) originalPrice = op;
+						if (op >= (price || 1)) originalPrice = op;
 					}
 				}
 				// 3. Last resort: Tag 0x15 (float32 price in paise)
@@ -1161,7 +1161,7 @@ const SwiggyService = {
 					for (let i = 0; i < chunkBuf.length - 4; i++) {
 						if (chunkBuf[i] === 0x15) {
 							const val = Math.round(chunkBuf.readFloatLE(i + 1) / 100);
-							if (val >= 15 && val <= 3500) {
+							if (val >= 1 && val <= 3500) {
 								price = val;
 								break;
 							}
