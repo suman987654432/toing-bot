@@ -418,51 +418,25 @@ const SwiggyService = {
 			error: 'Missing share ID'
 		};
 		const url = `https://www.swiggy.com/mapi/social/getAddress/${encodeURIComponent(cleanId)}`;
+		const refUrl = refererUrl || `https://www.swiggy.com/ofo/address/user/${cleanId}?pushScreen=true`;
+		const ua = 'Mozilla/5.0 (Linux; Android 15; Pixel 9a Build/BD4A.250505.003; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/155.0.8059.46 Mobile Safari/537.36';
 		const ctx = sessionCtx.getStore() || {};
 		const claims = decodeTidClaims(tid);
 		const resolvedUid = String(userId || claims.userId || '').trim();
 		const resolvedSid = String(ctx.sid || claims.sid || '').trim();
 		const deviceId = String(ctx.deviceId || DEFAULT_DISC_HEADERS.deviceid || '').trim();
-		let cookieHeader = '';
-		if (tid && token) {
-			const cookieParts = [
-				'is_app=1',
-				'platform=Swiggy-Android',
-				'a_platform=an',
-				'_is_logged_in=1',
-				`tid=${tid}`,
-				`token=${token}`,
-			];
-			if (deviceId) {
-				cookieParts.push(`_device_id=${deviceId}`);
-				cookieParts.push(`_swuid=${deviceId}`);
-			}
-			if (resolvedUid) {
-				cookieParts.push(`_cid=${Buffer.from(resolvedUid).toString('base64')}`);
-			}
-			if (resolvedSid) {
-				cookieParts.push(`_sid=${resolvedSid}`);
-			}
-			cookieHeader = cookieParts.join('; ');
-		} else if (process.env.SWIGGY_WEB_COOKIE) {
-			cookieHeader = process.env.SWIGGY_WEB_COOKIE;
-		} else {
-			return {
-				success: false,
-				error: 'Please login to an active account first'
-			};
-		}
-		try {
+
+		const fetchShare = async (cookieStr, uidStr = '') => {
 			const headers = {
-				'user-agent': 'Mozilla/5.0 (Linux; Android 15; Pixel 9a Build/BD4A.250505.003; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/155.0.8059.46 Mobile Safari/537.36',
+				'user-agent': ua,
 				'__fetch_req__': 'true',
 				'content-type': 'application/json',
 				'platform': 'mweb',
 				'x-requested-with': 'in.swiggy.android',
-				'referer': refererUrl || `https://www.swiggy.com/ofo/address/user/${cleanId}?pushScreen=true`,
-				'cookie': cookieHeader,
+				'referer': refUrl,
+				'cookie': cookieStr,
 			};
-			if (resolvedUid) headers['user-id'] = resolvedUid;
+			if (uidStr) headers['user-id'] = uidStr;
 			const response = await axios.get(url, {
 				headers,
 				timeout: 8000,
@@ -491,6 +465,58 @@ const SwiggyService = {
 					phone: act.phone || act.account_details?.phone || '',
 					tag: (Array.isArray(act.tags) && act.tags[0]) || 'Friends and Family',
 				},
+			};
+		};
+
+		try {
+			if (tid && token) {
+				let swToken = '';
+				try {
+					const pageRes = await axios.get(refUrl, {
+						headers: { 'user-agent': ua },
+						timeout: 5000,
+						validateStatus: () => true,
+					});
+					const setCookies = [].concat(pageRes.headers?.['set-cookie'] || []);
+					for (const sc of setCookies) {
+						const m = String(sc).match(/(?:^|;\s*)__SW=([^;]+)/);
+						if (m && m[1]) {
+							swToken = m[1];
+							break;
+						}
+					}
+				} catch (e) {}
+				const cookieParts = [
+					'is_app=1',
+					'platform=Swiggy-Android',
+					'a_platform=an',
+					'_is_logged_in=1',
+					`tid=${tid}`,
+					`token=${token}`,
+				];
+				if (swToken) cookieParts.push(`__SW=${swToken}`);
+				if (deviceId) {
+					cookieParts.push(`_device_id=${deviceId}`);
+					cookieParts.push(`_swuid=${deviceId}`);
+				}
+				if (resolvedUid) cookieParts.push(`_cid=${Buffer.from(resolvedUid).toString('base64')}`);
+				if (resolvedSid) cookieParts.push(`_sid=${resolvedSid}`);
+				const activeRes = await fetchShare(cookieParts.join('; '), resolvedUid);
+				if (activeRes.success || !process.env.SWIGGY_WEB_COOKIE) {
+					return activeRes;
+				}
+			}
+			if (process.env.SWIGGY_WEB_COOKIE) {
+				const envUidMatch = process.env.SWIGGY_WEB_COOKIE.match(/(?:^|;\s*)_cid=([^;]+)/);
+				let envUid = resolvedUid;
+				if (envUidMatch?.[1]) {
+					try { envUid = Buffer.from(decodeURIComponent(envUidMatch[1]), 'base64').toString('utf8') || envUid; } catch (e) {}
+				}
+				return await fetchShare(process.env.SWIGGY_WEB_COOKIE, envUid);
+			}
+			return {
+				success: false,
+				error: 'Please login to an active account first'
 			};
 		} catch (error) {
 			return {

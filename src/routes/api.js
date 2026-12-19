@@ -298,10 +298,11 @@ const getActiveCreds = async (tgUserId = 'default') => {
 	if (active && tid && token && typeof SwiggyService.ensureToingSession === 'function') {
 		const upg = await SwiggyService.ensureToingSession({ tid, token, sid, deviceId });
 		if (upg?.upgraded && upg.tid) {
+			const origSwiggyTid = raw.swiggyTid || tid;
 			tid = upg.tid;
 			sid = upg.sid || sid;
 			active.tid = tid;
-			active.rawSession = { ...raw, tid, sid };
+			active.rawSession = { ...raw, tid, sid, swiggyTid: origSwiggyTid };
 			await AccountRepo.saveOrUpdate({
 				telegramUserId: tgUserId,
 				phone: active.phone,
@@ -502,7 +503,7 @@ router.post('/accounts/import-json', async (req, res) => {
 			userName: parsed.userName || parsed.name || 'Imported User',
 			email: parsed.email || '',
 			isActive: true,
-			rawSession: parsed,
+			rawSession: { ...parsed, swiggyTid: parsed.swiggyTid || tid },
 		};
 		const saved = await AccountRepo.saveOrUpdate(accountData);
 		res.json({
@@ -518,7 +519,7 @@ router.post('/accounts/import-json', async (req, res) => {
 						return AccountRepo.saveOrUpdate({
 							...accountData,
 							tid: upg.tid,
-							rawSession: { ...parsed, tid: upg.tid, sid: upg.sid || sid, deviceId: deviceId || parsed.deviceId },
+							rawSession: { ...parsed, tid: upg.tid, sid: upg.sid || sid, deviceId: deviceId || parsed.deviceId, swiggyTid: parsed.swiggyTid || tid },
 						});
 					}
 				})
@@ -881,11 +882,12 @@ router.post('/addresses/add-link', async (req, res) => {
 		let resolvedPhone = '';
 		let resolvedTag = 'Home';
 		const resolvedUid = active.userId || extractUserIdFromTid(active.tid);
+		const shareTid = active.rawSession?.swiggyTid || active.tid;
 		// 0. Swiggy Share Address Link (https://www.swiggy.com/ofo/address/<name>/<shareId>)
 		const directOfo = rawInput.match(/swiggy\.com\/ofo\/address\/([^\/\\?&]+)\/([^\/\\?&#\s]+)/i);
 		if (directOfo) {
 			if (!resolvedName) resolvedName = decodeURIComponent(directOfo[1]).trim();
-			const swShare = await SwiggyService.resolveShareAddress(directOfo[2], resolvedUid, rawInput, active.tid, active.token);
+			const swShare = await SwiggyService.resolveShareAddress(directOfo[2], resolvedUid, rawInput, shareTid, active.token);
 			if (swShare.success && swShare.address) {
 				const a = swShare.address;
 				lat = a.lat;
@@ -944,7 +946,7 @@ router.post('/addresses/add-link', async (req, res) => {
 				const ofoMatch = decodedFinalUrl.match(/swiggy\.com\/ofo\/address\/([^\/\\?&]+)\/([^\/\\?&#\s]+)/i) || decodedHtml.match(/swiggy\.com\/ofo\/address\/([^\/\\?&]+)\/([^\/\\?&#\s"'<>]+)/i);
 				if (ofoMatch) {
 					const slugName = decodeURIComponent(ofoMatch[1]).trim();
-					const swShare = await SwiggyService.resolveShareAddress(ofoMatch[2], resolvedUid, `https://www.swiggy.com/ofo/address/${ofoMatch[1]}/${ofoMatch[2]}?pushScreen=true`, active.tid, active.token);
+					const swShare = await SwiggyService.resolveShareAddress(ofoMatch[2], resolvedUid, `https://www.swiggy.com/ofo/address/${ofoMatch[1]}/${ofoMatch[2]}?pushScreen=true`, shareTid, active.token);
 					if (swShare.success && swShare.address) {
 						const a = swShare.address;
 						lat = a.lat;
