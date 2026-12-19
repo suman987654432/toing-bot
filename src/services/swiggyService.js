@@ -463,8 +463,6 @@ const SwiggyService = {
 				'cookie': cookieHeader,
 			};
 			if (resolvedUid) headers['user-id'] = resolvedUid;
-			if (tid) headers['tid'] = tid;
-			if (token) headers['token'] = token;
 			const response = await axios.get(url, {
 				headers,
 				timeout: 8000,
