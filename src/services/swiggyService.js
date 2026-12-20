@@ -1176,11 +1176,19 @@ const SwiggyService = {
 				let originalPrice = 0;
 				let price = 0;
 				// 1. Primary: Dish protobuf float tags 0x45 (original price) & 0x4D (Toing finalPrice)
-				// Prefer paired 0x45 + 0x4D (5 bytes apart) or standalone 0x4D / 0x45
+				// Prefer paired 0x45 + 0x4D (or 0x4D + 0x45, 5 bytes apart), then standalone tags
 				for (let i = 0; i < chunkBuf.length - 9; i++) {
 					if (chunkBuf[i] === 0x45 && chunkBuf[i + 5] === 0x4D) {
 						const vOrig = Math.round(chunkBuf.readFloatLE(i + 1) / 100);
 						const vFinal = Math.round(chunkBuf.readFloatLE(i + 6) / 100);
+						if (vFinal >= 1 && vFinal <= 3500 && vOrig >= vFinal && vOrig <= 5000) {
+							originalPrice = vOrig;
+							price = vFinal;
+							break;
+						}
+					} else if (chunkBuf[i] === 0x4D && chunkBuf[i + 5] === 0x45) {
+						const vFinal = Math.round(chunkBuf.readFloatLE(i + 1) / 100);
+						const vOrig = Math.round(chunkBuf.readFloatLE(i + 6) / 100);
 						if (vFinal >= 1 && vFinal <= 3500 && vOrig >= vFinal && vOrig <= 5000) {
 							originalPrice = vOrig;
 							price = vFinal;
@@ -1200,20 +1208,16 @@ const SwiggyService = {
 						}
 					}
 				}
-				// 2. Fallback: Swiggy final/listing price string match (only if 0x4D/0x45 missing)
-				if (!price) {
-					const mFinal = chunk.match(/swiggy_final_price[^\d]+([0-9]{3,6})/);
-					if (mFinal) {
-						const p = Math.round(parseInt(mFinal[1], 10) / 100);
-						if (p >= 1 && p <= 3500) price = p;
-					}
+				// 2. Full dish metadata check: swiggy_final_price & swiggy_listing_price across fullChunk
+				const mFinal = fullChunk.match(/swiggy_final_price[^\d]+([0-9]{3,6})/);
+				const mList = fullChunk.match(/swiggy_listing_price[^\d]+([0-9]{3,6})/);
+				const metaFinal = mFinal ? Math.round(parseInt(mFinal[1], 10) / 100) : 0;
+				const metaList = mList ? Math.round(parseInt(mList[1], 10) / 100) : 0;
+				if (metaFinal >= 1 && metaFinal <= 3500 && (!price || metaFinal < price)) {
+					price = metaFinal;
 				}
-				if (!originalPrice) {
-					const mList = chunk.match(/swiggy_listing_price[^\d]+([0-9]{3,6})/);
-					if (mList) {
-						const op = Math.round(parseInt(mList[1], 10) / 100);
-						if (op >= (price || 1)) originalPrice = op;
-					}
+				if (metaList >= 1 && metaList <= 5000 && metaList > (price || 0) && (!originalPrice || metaList > originalPrice)) {
+					originalPrice = metaList;
 				}
 				// 3. Last resort: Tag 0x15 (float32 price in paise)
 				if (!price) {
