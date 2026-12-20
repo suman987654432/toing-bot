@@ -296,13 +296,23 @@ const getActiveCreds = async (tgUserId = 'default') => {
 	let sid = String(raw.sid || '');
 	const token = active?.token || '';
 	if (active && tid && token && typeof SwiggyService.ensureToingSession === 'function') {
-		const upg = await SwiggyService.ensureToingSession({ tid, token, sid, deviceId });
+		const upg = await SwiggyService.ensureToingSession({
+			tid,
+			token,
+			sid,
+			deviceId
+		});
 		if (upg?.upgraded && upg.tid) {
 			const origSwiggyTid = raw.swiggyTid || tid;
 			tid = upg.tid;
 			sid = upg.sid || sid;
 			active.tid = tid;
-			active.rawSession = { ...raw, tid, sid, swiggyTid: origSwiggyTid };
+			active.rawSession = {
+				...raw,
+				tid,
+				sid,
+				swiggyTid: origSwiggyTid
+			};
 			await AccountRepo.saveOrUpdate({
 				telegramUserId: tgUserId,
 				phone: active.phone,
@@ -503,7 +513,10 @@ router.post('/accounts/import-json', async (req, res) => {
 			userName: parsed.userName || parsed.name || 'Imported User',
 			email: parsed.email || '',
 			isActive: true,
-			rawSession: { ...parsed, swiggyTid: parsed.swiggyTid || tid },
+			rawSession: {
+				...parsed,
+				swiggyTid: parsed.swiggyTid || tid
+			},
 		};
 		const saved = await AccountRepo.saveOrUpdate(accountData);
 		res.json({
@@ -513,17 +526,26 @@ router.post('/accounts/import-json', async (req, res) => {
 		});
 		// Upgrade session to Toing channel in background so JSON import returns instantly
 		if (tid && token && typeof SwiggyService.ensureToingSession === 'function') {
-			SwiggyService.ensureToingSession({ tid, token, sid, deviceId })
-				.then((upg) => {
-					if (upg?.upgraded && upg.tid) {
-						return AccountRepo.saveOrUpdate({
-							...accountData,
+			SwiggyService.ensureToingSession({
+				tid,
+				token,
+				sid,
+				deviceId
+			}).then((upg) => {
+				if (upg?.upgraded && upg.tid) {
+					return AccountRepo.saveOrUpdate({
+						...accountData,
+						tid: upg.tid,
+						rawSession: {
+							...parsed,
 							tid: upg.tid,
-							rawSession: { ...parsed, tid: upg.tid, sid: upg.sid || sid, deviceId: deviceId || parsed.deviceId, swiggyTid: parsed.swiggyTid || tid },
-						});
-					}
-				})
-				.catch((e) => console.warn('[import-json] bg session upgrade skipped:', e.message));
+							sid: upg.sid || sid,
+							deviceId: deviceId || parsed.deviceId,
+							swiggyTid: parsed.swiggyTid || tid
+						},
+					});
+				}
+			}).catch((e) => console.warn('[import-json] bg session upgrade skipped:', e.message));
 		}
 	} catch (err) {
 		res.status(500).json({
@@ -580,6 +602,179 @@ router.post('/accounts/delete-all', async (req, res) => {
 		res.json({
 			success: true,
 			message: 'All accounts deleted'
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err.message
+		});
+	}
+});
+// Bulk export selected accounts (and send JSON to Telegram chat)
+router.post('/accounts/bulk-export', async (req, res) => {
+	try {
+		const tgUid = getTgUserId(req);
+		const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String).filter(Boolean) : [];
+		if (!ids.length) {
+			return res.status(400).json({
+				success: false,
+				error: 'Select at least one account to export'
+			});
+		}
+		const allAccounts = await AccountRepo.getAll(tgUid);
+		const selected = allAccounts.filter((a) => ids.includes(String(a._id)) || ids.includes(String(a.phone)));
+		if (!selected.length) {
+			return res.status(404).json({
+				success: false,
+				error: 'No matching accounts found'
+			});
+		}
+		const exportList = selected.map((acc) => {
+			const raw = acc.rawSession || {};
+			return {
+				mobile: acc.phone,
+				name: acc.userName || 'Toing User',
+				token: acc.token || '',
+				sid: String(raw.sid || ''),
+				tid: raw.swiggyTid || acc.tid || '',
+				deviceId: String(raw.deviceId || raw.device_id || raw.swuid || ''),
+				customerId: String(acc.userId || raw.customerId || raw.user_id || ''),
+			};
+		});
+		const jsonPayload = exportList.length === 1 ? JSON.stringify(exportList[0], null, 2) : JSON.stringify(exportList, null, 2);
+		let sentToChat = false;
+		const botToken = process.env.TELEGRAM_BOT_TOKEN;
+		const chatId = String(tgUid || '').trim();
+		if (botToken && /^\d+$/.test(chatId)) {
+			try {
+				const form = new FormData();
+				form.append('chat_id', chatId);
+				form.append('caption', `📦 Exported ${exportList.length} account${exportList.length > 1 ? 's' : ''}`);
+				form.append('document', new Blob([jsonPayload], {
+					type: 'application/json'
+				}), `toing_accounts_${exportList.length}.json`);
+				const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendDocument`, {
+					method: 'POST',
+					body: form,
+				});
+				const tgData = await tgRes.json().catch(() => ({}));
+				sentToChat = Boolean(tgData?.ok);
+			} catch (e) {
+				console.warn('[bulk-export] Telegram sendDocument error:', e.message);
+			}
+		}
+		res.json({
+			success: true,
+			sentToChat,
+			count: exportList.length,
+			json: jsonPayload,
+			accounts: exportList,
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err.message
+		});
+	}
+});
+// Bulk mark accounts Fresh / Used
+router.post('/accounts/bulk-status', async (req, res) => {
+	try {
+		const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String).filter(Boolean) : [];
+		const isUsed = Boolean(req.body?.isUsed);
+		if (!ids.length) {
+			return res.status(400).json({
+				success: false,
+				error: 'Select at least one account'
+			});
+		}
+		const updated = await AccountRepo.setBulkUsed(ids, isUsed, getTgUserId(req));
+		res.json({
+			success: true,
+			updated,
+			isUsed
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err.message
+		});
+	}
+});
+// Bulk delete saved addresses on selected accounts
+router.post('/accounts/bulk-delete-addresses', async (req, res) => {
+	try {
+		const tgUid = getTgUserId(req);
+		const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String).filter(Boolean) : [];
+		if (!ids.length) {
+			return res.status(400).json({
+				success: false,
+				error: 'Select at least one account'
+			});
+		}
+		const allAccounts = await AccountRepo.getAll(tgUid);
+		const selected = allAccounts.filter((a) => ids.includes(String(a._id)) || ids.includes(String(a.phone)));
+		const deletedAddrIds = new Set();
+		let activeWasCleared = false;
+		const delPromises = [];
+		for (const acc of selected) {
+			if (acc.isActive) activeWasCleared = true;
+			const localAddrs = Array.isArray(acc.addresses) ? acc.addresses : [];
+			localAddrs.forEach((a) => {
+				if (a?.id) deletedAddrIds.add(String(a.id));
+			});
+			if (acc.tid && acc.token) {
+				let swiggyAddrs = localAddrs;
+				try {
+					const live = await SwiggyService.getAddresses(acc.tid, acc.token, acc.userId || '');
+					if (live?.success && Array.isArray(live.addresses) && live.addresses.length) {
+						swiggyAddrs = live.addresses;
+					}
+				} catch (e) {}
+				for (const addr of swiggyAddrs) {
+					const aid = addr?.id || addr?.address_id;
+					if (aid) {
+						deletedAddrIds.add(String(aid));
+						if (!String(aid).startsWith('addr_')) {
+							delPromises.push(SwiggyService.deleteAddress(String(aid), acc.tid, acc.token).catch(() => {}));
+						}
+					}
+				}
+			}
+		}
+		if (delPromises.length) await Promise.allSettled(delPromises);
+		const updated = await AccountRepo.clearBulkAddresses(ids, tgUid);
+		if (activeWasCleared || deletedAddrIds.size > 0) {
+			const userSaved = await AccountRepo.getUserAddresses(tgUid);
+			const remaining = activeWasCleared ? [] : (userSaved.addresses || []).filter((a) => !deletedAddrIds.has(String(a.id)));
+			const nextSel = remaining.some((a) => String(a.id) === String(userSaved.selectedAddressId)) ? userSaved.selectedAddressId : (remaining[0]?.id || '');
+			await AccountRepo._saveUserAddressState(tgUid, remaining, nextSel);
+		}
+		res.json({
+			success: true,
+			updated
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err.message
+		});
+	}
+});
+// Bulk delete selected accounts
+router.post('/accounts/bulk-delete', async (req, res) => {
+	try {
+		const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String).filter(Boolean) : [];
+		if (!ids.length) {
+			return res.status(400).json({
+				success: false,
+				error: 'Select at least one account'
+			});
+		}
+		const deleted = await AccountRepo.deleteBulk(ids, getTgUserId(req));
+		res.json({
+			success: true,
+			deleted
 		});
 	} catch (err) {
 		res.status(500).json({
@@ -735,16 +930,17 @@ router.get('/addresses', async (req, res) => {
 			});
 		}
 		let addresses = Array.isArray(active.addresses) ? active.addresses : [];
-		const savedList = (Array.isArray(userSaved.addresses) ? userSaved.addresses : []).map((a) => ({ ...a, isUserSaved: true }));
+		const savedList = (Array.isArray(userSaved.addresses) ? userSaved.addresses : []).map((a) => ({
+			...a,
+			isUserSaved: true
+		}));
 		const accOwnList = addresses.filter((a) => !a.isAccountAddress);
 		// Keep ALL of the Telegram user's own saved addresses (never dump shared Swiggy ACCOUNT ADDRESS entries)
 		if (savedList.length > 0 || accOwnList.length > 0) {
 			const mergedOwn = AccountRepo.mergeAddressLists(accOwnList, savedList);
 			const activeSel = String(active.selectedAddressId || '');
 			const savedSel = String(userSaved.selectedAddressId || '');
-			const pickedId = mergedOwn.some((a) => String(a.id || a._id) === activeSel)
-				? activeSel
-				: (mergedOwn.some((a) => String(a.id || a._id) === savedSel) ? savedSel : (mergedOwn[0]?.id || ''));
+			const pickedId = mergedOwn.some((a) => String(a.id || a._id) === activeSel) ? activeSel : (mergedOwn.some((a) => String(a.id || a._id) === savedSel) ? savedSel : (mergedOwn[0]?.id || ''));
 			const prevIds = addresses.map((a) => String(a.id || '')).join(',');
 			const nextIds = mergedOwn.map((a) => String(a.id || '')).join(',');
 			if (prevIds !== nextIds || String(active.selectedAddressId || '') !== String(pickedId)) {
@@ -761,7 +957,7 @@ router.get('/addresses', async (req, res) => {
 		}
 		// No user/account address set yet -> show at most 1 address from Swiggy (do not dump shared old addresses)
 		const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
-		if ((forceRefresh || addresses.length === 0) && (active.tid || active.token)) {
+		if ((forceRefresh || (addresses.length === 0 && !active.rawSession?.addressesCleared)) && (active.tid || active.token)) {
 			try {
 				const resolvedUid = active.userId || extractUserIdFromTid(active.tid);
 				const swiggyRes = await SwiggyService.getAddresses(active.tid, active.token, resolvedUid);

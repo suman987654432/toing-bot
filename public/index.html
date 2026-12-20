@@ -3033,6 +3033,126 @@ button svg {
   background-color: rgba(192, 132, 252, 0.08);
 }
 
+.acc-select-chk {
+  width: 18px;
+  height: 18px;
+  accent-color: #7c3aed;
+  cursor: pointer;
+  flex-shrink: 0;
+  border-radius: 5px;
+}
+
+.acc-bulk-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 10px;
+  margin-bottom: 12px;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+
+.acc-bulk-panel.is-visible {
+  display: flex;
+}
+
+.acc-bulk-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.acc-bulk-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.acc-bulk-pill {
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.acc-bulk-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-left: auto;
+}
+
+.acc-bulk-actions-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.acc-bulk-bottom-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.acc-bulk-btn {
+  border-radius: 9px;
+  padding: 7px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.acc-bulk-btn.is-export { background: #ede9fe; color: #6d28d9; border-color: #ddd6fe; }
+.acc-bulk-btn.is-used { background: #fef3c7; color: #b45309; border-color: #fde68a; }
+.acc-bulk-btn.is-fresh { background: #d1fae5; color: #047857; border-color: #a7f3d0; }
+.acc-bulk-btn.is-del-addr { background: #fee2e2; color: #dc2626; border-color: #fecaca; }
+.acc-bulk-btn.is-delete { background: #fee2e2; color: #dc2626; border-color: #fecaca; }
+.acc-bulk-btn.is-deselect { background: var(--bg-main); color: var(--text-main); border-color: var(--border-color); }
+
+.acc-status-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.acc-status-pill {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.acc-status-pill.is-fresh {
+  background: #d1fae5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+
+.acc-status-pill.is-used {
+  background: #fef3c7;
+  color: #d97706;
+  border: 1px solid #fde68a;
+}
+
 .acc-card-left {
   display: flex;
   align-items: center;
@@ -3633,6 +3753,27 @@ button:disabled {
             <button class="btn-clear-accounts-sq" onclick="handleClearAllAccounts()" title="Delete all accounts">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
             </button>
+          </div>
+
+          <div id="accBulkPanel" class="acc-bulk-panel">
+            <div class="acc-bulk-top-row">
+              <div class="acc-bulk-pills">
+                <button class="acc-bulk-pill" id="btnBulkSelAll" onclick="selectAccountsByMode('all')">Select All (0)</button>
+                <button class="acc-bulk-pill" id="btnBulkSelFresh" onclick="selectAccountsByMode('fresh')">Select Fresh (0)</button>
+                <button class="acc-bulk-pill" id="btnBulkSelUsed" onclick="selectAccountsByMode('used')">Select Used (0)</button>
+              </div>
+              <span class="acc-bulk-count" id="accBulkCount">0 selected</span>
+            </div>
+            <div class="acc-bulk-actions-row">
+              <button class="acc-bulk-btn is-export" id="btnBulkExport" onclick="bulkExportAccounts()">📤 Export</button>
+              <button class="acc-bulk-btn is-used" onclick="bulkMarkAccounts(true)">🔒 Mark Used</button>
+              <button class="acc-bulk-btn is-fresh" onclick="bulkMarkAccounts(false)">♻ Mark Fresh</button>
+              <button class="acc-bulk-btn is-del-addr" onclick="bulkDeleteAddresses()">📍 Del Addr</button>
+            </div>
+            <div class="acc-bulk-bottom-row">
+              <button class="acc-bulk-btn is-delete" onclick="bulkDeleteAccounts()">🗑 Delete</button>
+              <button class="acc-bulk-btn is-deselect" onclick="deselectAllAccounts()">✕ Deselect</button>
+            </div>
           </div>
 
           <div id="accountsList" class="accounts-list"></div>
