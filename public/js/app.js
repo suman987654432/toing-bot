@@ -912,7 +912,7 @@ function openSearchAddressDrawer() {
 
 async function pickSearchDrawerAddress(id) {
 	closeModal('modalSearchAddressDrawer');
-	await selectAddress(id);
+	await selectDeliveryAddress(id);
 	performSearch();
 }
 
