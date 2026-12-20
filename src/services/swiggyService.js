@@ -890,7 +890,9 @@ const SwiggyService = {
 			const list = [];
 			let pos = 0;
 			while ((pos = str.indexOf(restMarker, pos)) !== -1) {
-				const chunk = str.slice(pos, pos + 1800);
+				const nextRestPos = str.indexOf(restMarker, pos + restMarker.length);
+				const endPos = nextRestPos !== -1 ? Math.min(nextRestPos, pos + 2800) : Math.min(str.length, pos + 2800);
+				const chunk = str.slice(pos, endPos);
 				const words = chunk.replace(/[\x00-\x1F\x7F-\xFF]+/g, '|').split('|').map((w) => w.trim()).filter((w) => w.length >= 2);
 				// 1. Real Restaurant ID & Name
 				const id = (words[1] && /^[0-9]{5,9}$/.test(words[1])) ? words[1] : (chunk.match(/([0-9]{6,8})/)?.[1] || '');
@@ -941,6 +943,34 @@ const SwiggyService = {
 					cp++;
 				}
 				const cuisines = cuisinesList.length > 0 ? cuisinesList.slice(0, 3).join(', ') : 'Fast Food, Rolls';
+				// 8b. Real Offer / Lower-Price Badge & Image Overlay (e.g. "30% LOWER PRICES vs OTHER APPS", "OFFER ITEMS", "OFFLINE MENU PRICE MATCH")
+				const offerMatch =
+					chunk.match(/([0-9]{1,2}%\s+LOWER\s+PRICES\s+vs\s+OTHER\s+APPS)/i) ||
+					chunk.match(/(LOWER\s+PRICES\s+vs\s+OTHER\s+APPS)/i) ||
+					chunk.match(/([0-9]{1,2}%\s+OFF(?:\s+UPTO\s+₹?[0-9]+)?|FLAT\s+₹?[0-9]+\s+OFF)/i);
+				const offerBadge = offerMatch ? offerMatch[1].trim() : '';
+				let imgOfferTop = '';
+				let imgOfferMain = '';
+				if (/OFFLINE\s+MENU\s+PRICE\s+MATCH/i.test(chunk)) {
+					imgOfferTop = 'OFFER';
+					imgOfferMain = 'OFFLINE MENU PRICE MATCH';
+				} else if (/ITEMS\s+AT\s+₹?\s*[0-9]+/i.test(chunk)) {
+					const im = chunk.match(/(ITEMS\s+AT\s+₹?\s*[0-9]+)/i);
+					imgOfferTop = 'OFFER';
+					imgOfferMain = im ? im[1].toUpperCase() : 'OFFER ITEMS';
+				} else if (/OFFER\s+ITEMS|SPECIAL\s+OFFER/i.test(chunk)) {
+					imgOfferTop = 'OFFER';
+					imgOfferMain = 'ITEMS';
+				} else if (offerMatch) {
+					const om = offerMatch[1].trim();
+					if (/LOWER\s+PRICES/i.test(om)) {
+						imgOfferTop = 'LOWER';
+						imgOfferMain = om.replace(/\s*vs\s+OTHER\s+APPS/i, '').trim();
+					} else {
+						imgOfferTop = 'OFFER';
+						imgOfferMain = om;
+					}
+				}
 				// Real Image URL on Swiggy CDN (Zero dummy fallback)
 				const imageUrl = imageId ? `https://media-assets.swiggy.com/swiggy/image/upload/fl_lossy,f_auto,q_auto,w_508,h_320,c_fill/${imageId}` : '';
 				if (id && name && !list.some((r) => r.id === id)) {
@@ -953,6 +983,9 @@ const SwiggyService = {
 						areaName: area,
 						distance,
 						costForTwo,
+						offerBadge,
+						imgOfferTop,
+						imgOfferMain,
 						imageUrl,
 						isOpen,
 					});
@@ -1245,6 +1278,9 @@ const SwiggyService = {
 						.replace(/\)\*.*$/, '')
 						.replace(/\s+/g, ' ')
 						.trim();
+					if (/[0-9a-f]{8}-[0-9a-f]{4}-/i.test(description) || /\.(?:jpe?g|png|webp|avif|ipa)[0-9]*$/i.test(description)) {
+						description = '';
+					}
 				}
 				// Availability / "Next available at ..." detection across full dish chunk (including addons)
 				const unavailMatch = fullChunk.match(/Next available(?: at)?\s+[^\x00-\x1F\x7F-\xFF]{2,45}|Currently unavailable|Out of stock/i);

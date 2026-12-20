@@ -867,13 +867,53 @@ function formatFullAddress(addr) {
 }
 
 function updateDeliveryBanner() {
+	const sTitle = document.getElementById('searchDeliverTitle');
+	const sSub = document.getElementById('searchDeliverSub');
 	if (state.selectedAddress) {
 		const shortArea = state.selectedAddress.flat_no || state.selectedAddress.area || state.selectedAddress.city || 'Patna';
+		const fullAddr = formatFullAddress(state.selectedAddress);
 		selectedAddressLabel.textContent = `${state.selectedAddress.name || 'User'} • ${shortArea}`;
-		selectedAddressLabel.title = formatFullAddress(state.selectedAddress);
+		selectedAddressLabel.title = fullAddr;
+		if (sTitle) sTitle.textContent = state.selectedAddress.tag || state.selectedAddress.name || 'Selected Address';
+		if (sSub) sSub.textContent = fullAddr || shortArea;
 	} else {
 		selectedAddressLabel.textContent = 'Select Delivery Address';
+		if (sTitle) sTitle.textContent = 'Select Delivery Address';
+		if (sSub) sSub.textContent = 'Tap to add or select a delivery location';
 	}
+}
+
+function openSearchAddressDrawer() {
+	const listEl = document.getElementById('searchDrawerAddressList');
+	if (listEl) {
+		const addrs = state.addresses || [];
+		const selId = String(state.selectedAddress?.id || '');
+		if (!addrs.length) {
+			listEl.innerHTML = `<div style="text-align:center; padding:18px 10px; color:var(--text-muted); font-size:13px; font-weight:600;">No saved addresses yet. Add one below!</div>`;
+		} else {
+			listEl.innerHTML = addrs.map((a) => {
+				const isSel = String(a.id) === selId;
+				const title = escapeHtml(a.tag || a.name || 'Address');
+				const sub = escapeHtml(formatFullAddress(a) || a.city || '');
+				return `
+          <button type="button" class="sort-option-row ${isSel ? 'active' : ''}" onclick="pickSearchDrawerAddress('${a.id}')">
+            <div style="min-width:0; flex:1; padding-right:10px;">
+              <div style="font-size:13.5px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${title}${a.name && a.tag ? ` • ${escapeHtml(a.name)}` : ''}</div>
+              <div style="font-size:11.5px; font-weight:500; opacity:0.8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;">${sub}</div>
+            </div>
+            <span class="sort-radio-dot"></span>
+          </button>
+        `;
+			}).join('');
+		}
+	}
+	document.getElementById('modalSearchAddressDrawer')?.classList.remove('hidden');
+}
+
+async function pickSearchDrawerAddress(id) {
+	closeModal('modalSearchAddressDrawer');
+	await selectAddress(id);
+	performSearch();
 }
 
 function renderAddressesList() {
@@ -1360,6 +1400,222 @@ function highlightQuery(name, q) {
 // 3. SEARCH VIEW (MATCHING IMAGE 2)
 // ==========================================
 let searchAbortController = null;
+const SORT_LABELS = {
+	relevance: 'Relevance',
+	offers: 'Best Offers',
+	rating: 'Rating',
+	deliveryTime: 'Fastest',
+	costLowToHigh: 'Cost: Low to High',
+};
+
+function quickCuisineSearch(cuisine, btnEl) {
+	if (!inputSearchQuery) return;
+	inputSearchQuery.value = cuisine;
+	document.querySelectorAll('.search-chips-scroll .search-pill-chip[onclick*="quickCuisineSearch"]').forEach((b) => b.classList.remove('active'));
+	if (btnEl) btnEl.classList.add('active');
+	performSearch();
+}
+
+function toggleSearchFilter(type) {
+	if (type === 'offers') {
+		state.searchOffersOnly = !state.searchOffersOnly;
+		document.getElementById('chipSearchOffers')?.classList.toggle('active', state.searchOffersOnly);
+	} else if (type === 'rating') {
+		state.searchRating4Plus = !state.searchRating4Plus;
+		document.getElementById('chipSearchRating')?.classList.toggle('active', state.searchRating4Plus);
+	} else if (type === 'fast') {
+		state.searchFastOnly = !state.searchFastOnly;
+		document.getElementById('chipSearchFast')?.classList.toggle('active', state.searchFastOnly);
+	}
+	renderSearchResults();
+}
+
+function setSearchViewMode(mode) {
+	state.searchViewMode = mode;
+	document.getElementById('segModeAll')?.classList.toggle('active', mode === 'all');
+	document.getElementById('segModeRestaurants')?.classList.toggle('active', mode === 'restaurants');
+	document.getElementById('segModeDishes')?.classList.toggle('active', mode === 'dishes');
+	renderSearchResults();
+}
+
+function openSortRestaurantsModal() {
+	const cur = state.searchSort || 'relevance';
+	document.querySelectorAll('#modalSortRestaurants .sort-option-row').forEach((row) => {
+		row.classList.toggle('active', row.dataset.sort === cur);
+	});
+	document.getElementById('modalSortRestaurants')?.classList.remove('hidden');
+}
+
+function selectSearchSort(sortKey) {
+	state.searchSort = sortKey || 'relevance';
+	const lbl = document.getElementById('sortBtnLabel');
+	if (lbl) lbl.textContent = `Sort: ${SORT_LABELS[state.searchSort] || 'Relevance'}`;
+	closeModal('modalSortRestaurants');
+	renderSearchResults();
+}
+
+function parseDeliveryMins(sla = '') {
+	const m = String(sla || '').match(/(\d+)/);
+	return m ? parseInt(m[1], 10) : 999;
+}
+
+function parseCostForTwo(cost = '') {
+	const m = String(cost || '').match(/(\d+)/);
+	return m ? parseInt(m[1], 10) : 9999;
+}
+
+function parseOfferScore(badge = '') {
+	if (!badge) return 0;
+	const pct = String(badge).match(/(\d+)\s*%/);
+	if (pct) return 100 + parseInt(pct[1], 10);
+	return 50;
+}
+
+function getFilteredSortedRestaurants() {
+	let list = [...(state.lastRestaurants || [])];
+	if (state.searchOffersOnly) {
+		list = list.filter((r) => Boolean(r.offerBadge));
+	}
+	if (state.searchRating4Plus) {
+		list = list.filter((r) => parseFloat(r.avgRating || '0') >= 4.0);
+	}
+	if (state.searchFastOnly) {
+		list = list.filter((r) => r.isOpen && parseDeliveryMins(r.deliveryTime) <= 30);
+	}
+	const sortBy = state.searchSort || 'relevance';
+	if (sortBy === 'offers') {
+		list.sort((a, b) => parseOfferScore(b.offerBadge) - parseOfferScore(a.offerBadge));
+	} else if (sortBy === 'rating') {
+		list.sort((a, b) => parseFloat(b.avgRating || '0') - parseFloat(a.avgRating || '0'));
+	} else if (sortBy === 'deliveryTime') {
+		list.sort((a, b) => {
+			if (a.isOpen !== b.isOpen) return a.isOpen ? -1 : 1;
+			return parseDeliveryMins(a.deliveryTime) - parseDeliveryMins(b.deliveryTime);
+		});
+	} else if (sortBy === 'costLowToHigh') {
+		list.sort((a, b) => parseCostForTwo(a.costForTwo) - parseCostForTwo(b.costForTwo));
+	}
+	return list;
+}
+
+async function loadSearchDishesView(restaurants, query) {
+	const openRests = restaurants.filter((r) => r.isOpen).slice(0, 3);
+	if (!openRests.length) {
+		searchResults.innerHTML = '<div class="empty-hint">No open restaurants found for dishes.</div>';
+		return;
+	}
+	const lat = state.selectedAddress?.lat || 25.6074;
+	const lng = state.selectedAddress?.lng || 85.1587;
+	const cacheKey = `${query.toLowerCase()}:${Number(lat).toFixed(3)},${Number(lng).toFixed(3)}:${openRests.map((r) => r.id).join(',')}`;
+	state.searchDishesCache = state.searchDishesCache || {};
+	let dishes = state.searchDishesCache[cacheKey];
+	if (!dishes) {
+		searchResults.innerHTML = getSkeletonHtml(4, true);
+		const results = await Promise.allSettled(
+			openRests.map(async (r) => {
+				const params = new URLSearchParams({ lat: String(lat), lng: String(lng), name: r.name || '' });
+				const res = await fetch(`/api/menu/${r.id}?${params.toString()}`);
+				const data = await res.json();
+				return (data.items || []).map((it) => ({ ...it, restId: r.id, restName: r.name }));
+			})
+		);
+		const allDishes = [];
+		for (const res of results) {
+			if (res.status === 'fulfilled' && Array.isArray(res.value)) {
+				allDishes.push(...res.value);
+			}
+		}
+		const qLower = query.toLowerCase();
+		const matched = allDishes.filter((d) => d.name && d.name.toLowerCase().includes(qLower));
+		dishes = (matched.length ? matched : allDishes).slice(0, 30);
+		state.searchDishesCache[cacheKey] = dishes;
+	}
+	if (!dishes.length) {
+		searchResults.innerHTML = '<div class="empty-hint">No matching dishes found. Try another search.</div>';
+		return;
+	}
+	restaurantsCountNum.textContent = dishes.length;
+	openNowText.textContent = 'dishes';
+	let html = '';
+	dishes.forEach((item) => {
+		html += `
+      <div class="dish-item-card" onclick="selectRestaurant('${item.restId}')" style="cursor:pointer;">
+        <div class="dish-item-info">
+          <div style="font-size:11px; font-weight:700; color:var(--primary); margin-bottom:3px;">${escapeHtml(item.restName || '')}</div>
+          <div class="${item.isVeg ? 'veg-symbol' : 'nonveg-symbol'}">
+            <div class="${item.isVeg ? 'veg-symbol-dot' : 'nonveg-symbol-dot'}"></div>
+          </div>
+          <div class="dish-item-name">${escapeHtml(item.name)}</div>
+          <div class="dish-price-row">
+            <span class="dish-price">₹${item.price}</span>
+          </div>
+          ${item.originalPrice && item.originalPrice > item.price ? `<div class="dish-other-apps"><span>👀</span><span>Other apps: ₹${item.originalPrice}</span></div>` : ''}
+        </div>
+        <div class="dish-img-action-wrap">
+          ${item.imageUrl ? `<img class="dish-thumb-img" loading="lazy" decoding="async" src="${item.imageUrl}" alt="${escapeHtml(item.name)}" />` : '<div class="dish-thumb-empty"></div>'}
+          <div class="dish-btn-overlay">
+            <button class="dish-add-pill-btn">VIEW</button>
+          </div>
+        </div>
+      </div>
+    `;
+	});
+	searchResults.innerHTML = html;
+}
+
+function renderSearchResults() {
+	const query = inputSearchQuery ? (inputSearchQuery.value.trim() || 'Pizza') : 'Pizza';
+	const restaurants = getFilteredSortedRestaurants();
+	const mode = state.searchViewMode || 'all';
+	if (mode === 'dishes') {
+		loadSearchDishesView(restaurants, query);
+		return;
+	}
+	const openCount = restaurants.filter((r) => r.isOpen).length;
+	restaurantsCountNum.textContent = restaurants.length;
+	openNowText.textContent = `${openCount} open now`;
+	if (restaurants.length === 0) {
+		searchResults.innerHTML = '<div class="empty-hint">No restaurants found matching filters.</div>';
+		return;
+	}
+	let html = '';
+	restaurants.forEach((r) => {
+		const isClosed = !r.isOpen;
+		const highlightedName = highlightQuery(r.name, query);
+		const ratingClass = isClosed ? 'rating-pill rating-closed' : 'rating-pill';
+		const imgClass = isClosed ? 'rest-img-thumb is-closed' : 'rest-img-thumb';
+		html += `
+        <div class="restaurant-card ${isClosed ? 'is-closed-card' : ''}" onclick="selectRestaurant('${r.id}')">
+          <div class="rest-left">
+            <div class="rest-img-wrapper">
+              ${r.imageUrl ? `<img class="${imgClass}" loading="lazy" decoding="async" src="${r.imageUrl}" alt="${r.name}" onerror="if(!this.dataset.retried){this.dataset.retried='1'; this.src=this.src.replace('media-assets.swiggy.com', 'toing-media-assets.swiggy.com');}" />` : `<div class="${imgClass} rest-img-placeholder">🍽️</div>`}
+              ${!isClosed && r.imgOfferMain ? `<div class="rest-img-offer-overlay">${r.imgOfferTop ? `<div class="rest-img-offer-top">${escapeHtml(r.imgOfferTop)}</div>` : ''}<div class="rest-img-offer-main">${escapeHtml(r.imgOfferMain)}</div></div>` : ''}
+              ${isClosed ? '<div class="closed-overlay-badge">CLOSED</div>' : ''}
+            </div>
+            <div class="rest-details">
+              <h3 class="rest-name">${highlightedName}</h3>
+              <div class="rest-rating-sla">
+                <span class="${ratingClass}">★ ${r.avgRating}</span>
+                ${r.isOpen && r.deliveryTime ? `<span class="sla-text">🕒 ${r.deliveryTime}</span>` : ''}
+              </div>
+              <div class="rest-cuisines">${r.cuisines}</div>
+              <div class="rest-location">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>
+                <span>${r.areaName} • ${r.distance}</span>
+              </div>
+              ${r.offerBadge ? `<div class="rest-offer-pill">${escapeHtml(r.offerBadge)}</div>` : ''}
+              ${isClosed ? '<div class="rest-closed-now-row">🌙 Closed now</div>' : ''}
+            </div>
+          </div>
+          <div class="rest-chevron">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6" /></svg>
+          </div>
+        </div>
+      `;
+	});
+	searchResults.innerHTML = html;
+}
+
 async function performSearch() {
 	if (!state.selectedAddress || !state.selectedAddress.lat || !state.selectedAddress.lng) {
 		restaurantsCountNum.textContent = '0';
@@ -1400,49 +1656,8 @@ async function performSearch() {
 			signal: searchAbortController.signal,
 		});
 		const data = await res.json();
-		const restaurants = data.restaurants || [];
-		state.lastRestaurants = restaurants;
-		const openCount = restaurants.filter((r) => r.isOpen).length;
-		restaurantsCountNum.textContent = restaurants.length;
-		openNowText.textContent = `${openCount} open now`;
-		if (restaurants.length === 0) {
-			searchResults.innerHTML = '<div class="empty-hint">No restaurants found. Try another search.</div>';
-			return;
-		}
-		let html = '';
-		restaurants.forEach((r) => {
-			const isClosed = !r.isOpen;
-			const highlightedName = highlightQuery(r.name, query);
-			const ratingClass = isClosed ? 'rating-pill rating-closed' : 'rating-pill';
-			const imgClass = isClosed ? 'rest-img-thumb is-closed' : 'rest-img-thumb';
-			html += `
-        <div class="restaurant-card ${isClosed ? 'is-closed-card' : ''}" onclick="selectRestaurant('${r.id}')">
-          <div class="rest-left">
-            <div class="rest-img-wrapper">
-              ${r.imageUrl ? `<img class="${imgClass}" loading="lazy" decoding="async" src="${r.imageUrl}" alt="${r.name}" onerror="if(!this.dataset.retried){this.dataset.retried='1'; this.src=this.src.replace('media-assets.swiggy.com', 'toing-media-assets.swiggy.com');}" />` : `<div class="${imgClass} rest-img-placeholder">🍽️</div>`}
-              ${isClosed ? '<div class="closed-overlay-badge">CLOSED</div>' : ''}
-            </div>
-            <div class="rest-details">
-              <h3 class="rest-name">${highlightedName}</h3>
-              <div class="rest-rating-sla">
-                <span class="${ratingClass}">★ ${r.avgRating}</span>
-                ${r.isOpen && r.deliveryTime ? `<span class="sla-text">🕒 ${r.deliveryTime}</span>` : ''}
-              </div>
-              <div class="rest-cuisines">${r.cuisines}</div>
-              <div class="rest-location">
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>
-                <span>${r.areaName} • ${r.distance}</span>
-              </div>
-              ${isClosed ? '<div class="rest-closed-now-row">🌙 Closed now</div>' : ''}
-            </div>
-          </div>
-          <div class="rest-chevron">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6" /></svg>
-          </div>
-        </div>
-      `;
-		});
-		searchResults.innerHTML = html;
+		state.lastRestaurants = data.restaurants || [];
+		renderSearchResults();
 	} catch (err) {
 		if (err && err.name === 'AbortError') return;
 		searchResults.innerHTML = '<div class="empty-hint">Search failed. Check server connection.</div>';
@@ -1798,9 +2013,8 @@ function renderMenuItems() {
             <div class="dish-item-name">${item.name}</div>
             <div class="dish-price-row">
               <span class="dish-price">₹${item.price}</span>
-              ${item.originalPrice && item.originalPrice > item.price ? `<span class="dish-orig-price">₹${item.originalPrice}</span>` : ''}
-              ${discountPct > 0 ? `<span class="dish-discount-pct">${discountPct}% OFF</span>` : ''}
             </div>
+            ${item.originalPrice && item.originalPrice > item.price ? `<div class="dish-other-apps"><span>👀</span><span>Other apps: ₹${item.originalPrice}</span></div>` : ''}
             ${isOutOfStock ? `<div style="margin-top:4px; display:inline-block; font-size:11px; font-weight:700; color:#be185d; background:#fdf2f8; padding:2px 8px; border-radius:6px;">${escapeHtml(item.nextAvailableText || 'Currently unavailable')}</div>` : ''}
             ${item.description ? `<div class="dish-item-desc">${item.description}</div>` : ''}
           </div>

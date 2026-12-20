@@ -1848,6 +1848,270 @@ button svg {
   color: #16a34a;
 }
 
+.dish-other-apps {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rest-offer-pill {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  color: #15803d;
+  background: rgba(22, 163, 74, 0.12);
+  border: 1px solid rgba(22, 163, 74, 0.24);
+}
+
+.rest-img-offer-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 14px 7px 6px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.45) 55%, transparent 100%);
+  color: #ffffff;
+  pointer-events: none;
+  border-radius: 0 0 12px 12px;
+  line-height: 1.05;
+}
+.rest-img-offer-top {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  opacity: 0.92;
+  text-transform: uppercase;
+}
+.rest-img-offer-main {
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  word-break: break-word;
+}
+
+.search-chips-scroll {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 0 8px;
+  scrollbar-width: none;
+}
+.search-chips-scroll::-webkit-scrollbar { display: none; }
+
+.search-pill-chip {
+  flex-shrink: 0;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.15s;
+}
+.search-pill-chip.active {
+  background: rgba(22, 163, 74, 0.12);
+  border-color: #16a34a;
+  color: #15803d;
+}
+
+.search-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0 10px;
+}
+
+.search-seg-group {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.search-seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.search-seg-btn.active {
+  background: var(--text-main);
+  color: var(--bg-card);
+}
+
+.search-deliver-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  box-shadow: var(--card-shadow);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.18s ease;
+}
+.search-deliver-card:active {
+  transform: scale(0.985);
+}
+.search-deliver-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--primary-light);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.search-deliver-info {
+  flex: 1;
+  min-width: 0;
+}
+.search-deliver-kicker {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+.search-deliver-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+.search-deliver-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.search-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sort-sheet-overlay {
+  align-items: flex-end !important;
+  padding: 0 !important;
+}
+.sort-sheet-box {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  border-radius: 22px 22px 0 0 !important;
+  padding: 12px 16px 22px !important;
+  animation: slideUpSheet 0.18s ease-out;
+}
+@keyframes slideUpSheet {
+  from { transform: translateY(30px); opacity: 0.7; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.sort-sheet-handle {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-color);
+  margin: 0 auto 12px;
+}
+.sort-sheet-title {
+  text-align: center;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-main);
+  margin: 0 0 14px;
+}
+.sort-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sort-option-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-main);
+  color: var(--text-main);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s;
+}
+.sort-option-row.active {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.1);
+  color: #16a34a;
+}
+.sort-radio-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.sort-option-row.active .sort-radio-dot {
+  border-color: #16a34a;
+}
+.sort-option-row.active .sort-radio-dot::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #16a34a;
+}
+
 .dish-item-desc {
   font-size: 11px;
   color: #64748b;
@@ -3580,6 +3844,171 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* =========================================================
+   INDUSTRY-LEVEL RESPONSIVE MOBILE UI POLISH
+   ========================================================= */
+html, body {
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: smooth;
+}
+
+.app-container {
+  min-height: 100dvh;
+  overflow-x: hidden;
+  padding-bottom: calc(var(--bottom-bar-height) + env(safe-area-inset-bottom, 0px) + 28px);
+}
+
+@media (min-width: 540px) {
+  body {
+    padding: 12px 0;
+  }
+  .app-container {
+    min-height: calc(100dvh - 24px);
+    border-radius: 26px;
+    border: 1px solid var(--border-color);
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.14);
+  }
+  body.dark-theme .app-container {
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  }
+}
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 9500;
+  overflow: visible !important;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: saturate(180%) blur(14px);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.75);
+}
+
+.acc-dropdown-menu {
+  position: absolute !important;
+  top: calc(100% + 6px) !important;
+  right: 12px !important;
+  background: var(--bg-card, #ffffff) !important;
+  z-index: 9600 !important;
+}
+
+body.dark-theme .app-header {
+  background: rgba(17, 24, 39, 0.88);
+  border-bottom-color: rgba(31, 41, 55, 0.85);
+}
+
+.bottom-nav {
+  height: calc(var(--bottom-bar-height) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: rgba(255, 255, 255, 0.92) !important;
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  border-top: 1px solid rgba(226, 232, 240, 0.8) !important;
+  box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.06);
+  z-index: 70;
+}
+
+body.dark-theme .bottom-nav {
+  background: rgba(17, 24, 39, 0.92) !important;
+  border-top-color: rgba(31, 41, 55, 0.9) !important;
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
+}
+
+.nav-item {
+  position: relative;
+  transition: color 0.16s ease, transform 0.12s ease;
+}
+
+.nav-item:active {
+  transform: scale(0.93);
+}
+
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  width: 24px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--primary);
+}
+
+.action-card,
+.restaurant-card,
+.dish-item-card,
+.account-row-card,
+.address-card-item,
+.order-card {
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
+  transition: transform 0.14s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.restaurant-card:active,
+.account-row-card:active,
+.btn-primary:active,
+.search-pill-chip:active,
+.acc-bulk-btn:active {
+  transform: scale(0.985);
+}
+
+.btn-primary {
+  min-height: 44px;
+  border-radius: 14px;
+  font-weight: 700;
+  letter-spacing: 0.1px;
+  box-shadow: 0 6px 16px rgba(99, 102, 241, 0.24);
+  transition: transform 0.12s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16);
+}
+
+.modal-overlay {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.sort-sheet-box {
+  padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+@media (max-width: 390px) {
+  .main-content {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .acc-bulk-actions-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .account-row-card {
+    padding: 10px 10px;
+    gap: 8px;
+  }
+  .acc-card-left {
+    gap: 8px;
+  }
+  .acc-avatar-wrap {
+    width: 36px;
+    height: 36px;
+  }
+  .search-controls-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .search-seg-btn {
+    padding: 5px 9px;
+    font-size: 11.5px;
+  }
+}
+
   </style>
 </head>
 <body class="light-theme">
@@ -3635,7 +4064,7 @@ button:disabled {
     <main class="app-main">
 
       <!-- ================= 1. ACCOUNTS VIEW ================= -->
-      <section id="tab-accounts" class="view-panel">
+      <section id="tab-accounts" class="view-panel active">
         <!-- Buy Accounts Store Bot Banner -->
         <div class="store-bot-banner" id="storeBotBanner" onclick="openStoreBot()" role="button" tabindex="0">
           <div class="store-bot-left">
@@ -3781,7 +4210,7 @@ button:disabled {
       </section>
 
       <!-- ================= 2. ADDRESS VIEW (MATCHING IMAGE 1) ================= -->
-      <section id="tab-address" class="view-panel active">
+      <section id="tab-address" class="view-panel">
         
         <!-- Action Card 1: Add by Address Link -->
         <div class="action-card add-link-card" onclick="openAddLinkModal()">
@@ -3850,14 +4279,61 @@ button:disabled {
       <!-- ================= 3. SEARCH VIEW (MATCHING IMAGE 2) ================= -->
       <section id="tab-search" class="view-panel">
         
+        <!-- Deliver To Address Card (Always visible at top of Search) -->
+        <div class="search-deliver-card" id="searchDeliverCard" onclick="openSearchAddressDrawer()">
+          <div class="search-deliver-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/>
+            </svg>
+          </div>
+          <div class="search-deliver-info">
+            <div class="search-deliver-kicker">DELIVER TO</div>
+            <div class="search-deliver-title" id="searchDeliverTitle">Select Delivery Address</div>
+            <div class="search-deliver-sub" id="searchDeliverSub">Tap to add or select a delivery location</div>
+          </div>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="color:var(--text-muted); flex-shrink:0;">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </div>
+
         <!-- Search Input Bar -->
         <div class="search-bar-wrap">
           <svg class="search-glass-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <circle cx="11" cy="11" r="8" />
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
-          <input type="search" id="inputSearchQuery" placeholder="Search pizza, burger, biryani, thali, rolls..." autocomplete="off" enterkeyhint="search" />
+          <input type="search" id="inputSearchQuery" placeholder="Search restaurants or dishes..." autocomplete="off" enterkeyhint="search" />
           <button class="clear-search-btn" id="clearSearchBtn" onclick="clearSearchInput()">✕</button>
+        </div>
+
+        <!-- Cuisine Quick Chips -->
+        <div class="search-chips-scroll">
+          <button class="search-pill-chip" onclick="quickCuisineSearch('Biryani', this)">Biryani</button>
+          <button class="search-pill-chip" onclick="quickCuisineSearch('Pizza', this)">Pizza</button>
+          <button class="search-pill-chip" onclick="quickCuisineSearch('Burgers', this)">Burgers</button>
+          <button class="search-pill-chip" onclick="quickCuisineSearch('Thali', this)">Thali</button>
+          <button class="search-pill-chip" onclick="quickCuisineSearch('Rolls', this)">Rolls</button>
+          <button class="search-pill-chip" onclick="quickCuisineSearch('Chinese', this)">Chinese</button>
+        </div>
+
+        <!-- Quick Filter Chips -->
+        <div class="search-chips-scroll">
+          <button class="search-pill-chip" id="chipSearchOffers" onclick="toggleSearchFilter('offers')">% Offers</button>
+          <button class="search-pill-chip" id="chipSearchRating" onclick="toggleSearchFilter('rating')">4.0+ Rated</button>
+          <button class="search-pill-chip" id="chipSearchFast" onclick="toggleSearchFilter('fast')">Under 30 min</button>
+        </div>
+
+        <!-- View Mode (All / Restaurants / Dishes) & Sort Dropdown -->
+        <div class="search-controls-row">
+          <div class="search-seg-group">
+            <button class="search-seg-btn active" id="segModeAll" onclick="setSearchViewMode('all')">All</button>
+            <button class="search-seg-btn" id="segModeRestaurants" onclick="setSearchViewMode('restaurants')">Restaurants</button>
+            <button class="search-seg-btn" id="segModeDishes" onclick="setSearchViewMode('dishes')">Dishes</button>
+          </div>
+          <button class="search-sort-btn" id="btnOpenSortSheet" onclick="openSortRestaurantsModal()">
+            <span id="sortBtnLabel">Sort: Relevance</span>
+            <span>▾</span>
+          </button>
         </div>
 
         <!-- Subheader: Count & Open Now Badge -->
@@ -4211,7 +4687,7 @@ button:disabled {
 
     <!-- Bottom Navigation Bar -->
     <nav class="bottom-nav">
-      <button class="nav-item" id="nav-accounts" onclick="switchTab('accounts')">
+      <button class="nav-item active" id="nav-accounts" onclick="switchTab('accounts')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
           <circle cx="12" cy="7" r="4" />
@@ -4219,7 +4695,7 @@ button:disabled {
         <span>Accounts</span>
       </button>
 
-      <button class="nav-item active" id="nav-address" onclick="switchTab('address')">
+      <button class="nav-item" id="nav-address" onclick="switchTab('address')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
           <circle cx="12" cy="10" r="3" />
@@ -4275,6 +4751,52 @@ button:disabled {
         <p class="modal-sub">Claim ₹50 free cash across all connected accounts using real Swiggy referral API:</p>
         <input type="text" id="inputBulkReferCode" placeholder="Enter Swiggy Referral Code (e.g. 5G9P5Q)" class="modal-input" value="5G9P5Q" />
         <button class="btn-primary" id="btnExecuteBulkClaim" onclick="executeBulkClaim()">Claim ₹50 for All Accounts</button>
+      </div>
+    </div>
+
+    <!-- Modal Search Address Bottom Drawer -->
+    <div class="modal-overlay hidden sort-sheet-overlay" id="modalSearchAddressDrawer" onclick="if(event.target===this) closeModal('modalSearchAddressDrawer')">
+      <div class="modal-box sort-sheet-box" style="max-height:78vh; display:flex; flex-direction:column;">
+        <div class="sort-sheet-handle"></div>
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+          <h3 class="sort-sheet-title" style="margin:0; text-align:left;">Select Delivery Address</h3>
+          <button type="button" class="modal-close" onclick="closeModal('modalSearchAddressDrawer')">✕</button>
+        </div>
+        <div id="searchDrawerAddressList" style="overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:8px; margin-bottom:12px;"></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button type="button" class="acc-bulk-btn is-export" style="padding:10px 8px; font-size:12px;" onclick="closeModal('modalSearchAddressDrawer'); openAddLinkModal();">🔗 Add by Link</button>
+          <button type="button" class="acc-bulk-btn is-fresh" style="padding:10px 8px; font-size:12px;" onclick="closeModal('modalSearchAddressDrawer'); openLocationPickerModal();">📍 Set Location</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Sort Restaurants (Bottom Sheet) -->
+    <div class="modal-overlay hidden sort-sheet-overlay" id="modalSortRestaurants" onclick="if(event.target===this) closeModal('modalSortRestaurants')">
+      <div class="modal-box sort-sheet-box">
+        <div class="sort-sheet-handle"></div>
+        <h3 class="sort-sheet-title">Sort restaurants</h3>
+        <div class="sort-option-list">
+          <button type="button" class="sort-option-row active" data-sort="relevance" onclick="selectSearchSort('relevance')">
+            <span>Relevance (Default)</span>
+            <span class="sort-radio-dot"></span>
+          </button>
+          <button type="button" class="sort-option-row" data-sort="offers" onclick="selectSearchSort('offers')">
+            <span>Best Offers &amp; Highest Discount</span>
+            <span class="sort-radio-dot"></span>
+          </button>
+          <button type="button" class="sort-option-row" data-sort="rating" onclick="selectSearchSort('rating')">
+            <span>Rating: High to Low</span>
+            <span class="sort-radio-dot"></span>
+          </button>
+          <button type="button" class="sort-option-row" data-sort="deliveryTime" onclick="selectSearchSort('deliveryTime')">
+            <span>Fastest Delivery Time</span>
+            <span class="sort-radio-dot"></span>
+          </button>
+          <button type="button" class="sort-option-row" data-sort="costLowToHigh" onclick="selectSearchSort('costLowToHigh')">
+            <span>Cost for Two: Low to High</span>
+            <span class="sort-radio-dot"></span>
+          </button>
+        </div>
       </div>
     </div>
 

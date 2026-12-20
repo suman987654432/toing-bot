@@ -296,23 +296,13 @@ const getActiveCreds = async (tgUserId = 'default') => {
 	let sid = String(raw.sid || '');
 	const token = active?.token || '';
 	if (active && tid && token && typeof SwiggyService.ensureToingSession === 'function') {
-		const upg = await SwiggyService.ensureToingSession({
-			tid,
-			token,
-			sid,
-			deviceId
-		});
+		const upg = await SwiggyService.ensureToingSession({ tid, token, sid, deviceId });
 		if (upg?.upgraded && upg.tid) {
 			const origSwiggyTid = raw.swiggyTid || tid;
 			tid = upg.tid;
 			sid = upg.sid || sid;
 			active.tid = tid;
-			active.rawSession = {
-				...raw,
-				tid,
-				sid,
-				swiggyTid: origSwiggyTid
-			};
+			active.rawSession = { ...raw, tid, sid, swiggyTid: origSwiggyTid };
 			await AccountRepo.saveOrUpdate({
 				telegramUserId: tgUserId,
 				phone: active.phone,
@@ -513,10 +503,7 @@ router.post('/accounts/import-json', async (req, res) => {
 			userName: parsed.userName || parsed.name || 'Imported User',
 			email: parsed.email || '',
 			isActive: true,
-			rawSession: {
-				...parsed,
-				swiggyTid: parsed.swiggyTid || tid
-			},
+			rawSession: { ...parsed, swiggyTid: parsed.swiggyTid || tid },
 		};
 		const saved = await AccountRepo.saveOrUpdate(accountData);
 		res.json({
@@ -526,26 +513,17 @@ router.post('/accounts/import-json', async (req, res) => {
 		});
 		// Upgrade session to Toing channel in background so JSON import returns instantly
 		if (tid && token && typeof SwiggyService.ensureToingSession === 'function') {
-			SwiggyService.ensureToingSession({
-				tid,
-				token,
-				sid,
-				deviceId
-			}).then((upg) => {
-				if (upg?.upgraded && upg.tid) {
-					return AccountRepo.saveOrUpdate({
-						...accountData,
-						tid: upg.tid,
-						rawSession: {
-							...parsed,
+			SwiggyService.ensureToingSession({ tid, token, sid, deviceId })
+				.then((upg) => {
+					if (upg?.upgraded && upg.tid) {
+						return AccountRepo.saveOrUpdate({
+							...accountData,
 							tid: upg.tid,
-							sid: upg.sid || sid,
-							deviceId: deviceId || parsed.deviceId,
-							swiggyTid: parsed.swiggyTid || tid
-						},
-					});
-				}
-			}).catch((e) => console.warn('[import-json] bg session upgrade skipped:', e.message));
+							rawSession: { ...parsed, tid: upg.tid, sid: upg.sid || sid, deviceId: deviceId || parsed.deviceId, swiggyTid: parsed.swiggyTid || tid },
+						});
+					}
+				})
+				.catch((e) => console.warn('[import-json] bg session upgrade skipped:', e.message));
 		}
 	} catch (err) {
 		res.status(500).json({
@@ -650,9 +628,7 @@ router.post('/accounts/bulk-export', async (req, res) => {
 				const form = new FormData();
 				form.append('chat_id', chatId);
 				form.append('caption', `📦 Exported ${exportList.length} account${exportList.length > 1 ? 's' : ''}`);
-				form.append('document', new Blob([jsonPayload], {
-					type: 'application/json'
-				}), `toing_accounts_${exportList.length}.json`);
+				form.append('document', new Blob([jsonPayload], { type: 'application/json' }), `toing_accounts_${exportList.length}.json`);
 				const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendDocument`, {
 					method: 'POST',
 					body: form,
@@ -720,9 +696,7 @@ router.post('/accounts/bulk-delete-addresses', async (req, res) => {
 		for (const acc of selected) {
 			if (acc.isActive) activeWasCleared = true;
 			const localAddrs = Array.isArray(acc.addresses) ? acc.addresses : [];
-			localAddrs.forEach((a) => {
-				if (a?.id) deletedAddrIds.add(String(a.id));
-			});
+			localAddrs.forEach((a) => { if (a?.id) deletedAddrIds.add(String(a.id)); });
 			if (acc.tid && acc.token) {
 				let swiggyAddrs = localAddrs;
 				try {
@@ -746,8 +720,12 @@ router.post('/accounts/bulk-delete-addresses', async (req, res) => {
 		const updated = await AccountRepo.clearBulkAddresses(ids, tgUid);
 		if (activeWasCleared || deletedAddrIds.size > 0) {
 			const userSaved = await AccountRepo.getUserAddresses(tgUid);
-			const remaining = activeWasCleared ? [] : (userSaved.addresses || []).filter((a) => !deletedAddrIds.has(String(a.id)));
-			const nextSel = remaining.some((a) => String(a.id) === String(userSaved.selectedAddressId)) ? userSaved.selectedAddressId : (remaining[0]?.id || '');
+			const remaining = activeWasCleared
+				? []
+				: (userSaved.addresses || []).filter((a) => !deletedAddrIds.has(String(a.id)));
+			const nextSel = remaining.some((a) => String(a.id) === String(userSaved.selectedAddressId))
+				? userSaved.selectedAddressId
+				: (remaining[0]?.id || '');
 			await AccountRepo._saveUserAddressState(tgUid, remaining, nextSel);
 		}
 		res.json({
@@ -930,17 +908,16 @@ router.get('/addresses', async (req, res) => {
 			});
 		}
 		let addresses = Array.isArray(active.addresses) ? active.addresses : [];
-		const savedList = (Array.isArray(userSaved.addresses) ? userSaved.addresses : []).map((a) => ({
-			...a,
-			isUserSaved: true
-		}));
+		const savedList = (Array.isArray(userSaved.addresses) ? userSaved.addresses : []).map((a) => ({ ...a, isUserSaved: true }));
 		const accOwnList = addresses.filter((a) => !a.isAccountAddress);
 		// Keep ALL of the Telegram user's own saved addresses (never dump shared Swiggy ACCOUNT ADDRESS entries)
 		if (savedList.length > 0 || accOwnList.length > 0) {
 			const mergedOwn = AccountRepo.mergeAddressLists(accOwnList, savedList);
 			const activeSel = String(active.selectedAddressId || '');
 			const savedSel = String(userSaved.selectedAddressId || '');
-			const pickedId = mergedOwn.some((a) => String(a.id || a._id) === activeSel) ? activeSel : (mergedOwn.some((a) => String(a.id || a._id) === savedSel) ? savedSel : (mergedOwn[0]?.id || ''));
+			const pickedId = mergedOwn.some((a) => String(a.id || a._id) === activeSel)
+				? activeSel
+				: (mergedOwn.some((a) => String(a.id || a._id) === savedSel) ? savedSel : (mergedOwn[0]?.id || ''));
 			const prevIds = addresses.map((a) => String(a.id || '')).join(',');
 			const nextIds = mergedOwn.map((a) => String(a.id || '')).join(',');
 			if (prevIds !== nextIds || String(active.selectedAddressId || '') !== String(pickedId)) {
