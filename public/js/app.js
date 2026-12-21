@@ -2045,7 +2045,7 @@ function renderMenuItems() {
             <div class="dish-price-row">
               ${discountPct > 0 ? `<span class="dish-orig-price">₹${item.originalPrice}</span><span class="dish-price-pill">₹${item.price}</span>` : `<span class="dish-price">₹${item.price}</span>`}
             </div>
-            ${discountPct > 0 ? `<div class="dish-our-bot-lower"><span>👀</span><span>Our bot: ${discountPct}% lower</span></div>` : ''}
+            ${discountPct > 0 ? `<div class="dish-our-bot-lower"><span>👀</span><span>Our App: ${discountPct}% lower</span></div>` : ''}
             ${isOutOfStock ? `<div style="margin-top:4px; display:inline-block; font-size:11px; font-weight:700; color:#be185d; background:#fdf2f8; padding:2px 8px; border-radius:6px;">${escapeHtml(item.nextAvailableText || 'Currently unavailable')}</div>` : ''}
             ${item.description ? `<div class="dish-item-desc">${item.description}</div>` : ''}
           </div>
@@ -3462,6 +3462,7 @@ function closeOrderDetails() {
 	if (detailView) detailView.classList.add('hidden');
 	if (listCard) listCard.classList.remove('hidden');
 }
+
 function setOrdersFilterTab(tab) {
 	state.ordersTab = tab === 'last1h' ? 'last1h' : 'account';
 	document.getElementById('tabOrdersAccount')?.classList.toggle('active', state.ordersTab === 'account');
@@ -3510,7 +3511,6 @@ function renderOrdersList() {
 	});
 	container.innerHTML = html;
 }
-
 async function fetchOrders() {
 	closeOrderDetails();
 	const container = document.getElementById('ordersList');
