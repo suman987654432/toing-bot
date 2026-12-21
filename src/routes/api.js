@@ -1952,11 +1952,34 @@ router.get('/orders', async (req, res) => {
 		const userOrders = getUserPlacedOrders(tgUserId).filter((o) => o.order_status !== 'PAYMENT_PENDING');
 		const seen = new Set(userOrders.map((o) => String(o.order_id)));
 		const allOrders = [...userOrders, ...freshLiveOrders.filter((o) => !seen.has(String(o.order_id)))];
+		const oneHourAgo = Date.now() - (60 * 60 * 1000);
+		const parseOrderTs = (o) => {
+			if (o.createdAt) return Number(o.createdAt);
+			if (!o.order_time || o.order_time === 'Just now') return Date.now();
+			let rawTime = String(o.order_time).trim();
+			if (!/\b\d{4}\b/.test(rawTime)) {
+				rawTime = rawTime.replace(/,\s*/, `, ${curYear} `) + ' GMT+0530';
+			} else {
+				rawTime = rawTime.replace(' ', 'T') + (rawTime.includes('Z') || rawTime.includes('+') ? '' : '+05:30');
+			}
+			const ts = Date.parse(rawTime);
+			return isNaN(ts) ? 0 : ts;
+		};
+		const activePhone = String(active?.phone || '').replace(/\D/g, '').slice(-10);
+		const liveIds = new Set(freshLiveOrders.map((o) => String(o.order_id)));
+		const accountOrders = allOrders.filter((o) => {
+			if (liveIds.has(String(o.order_id))) return true;
+			const oPhone = String(o.account_phone || o.phone_no || '').replace(/\D/g, '').slice(-10);
+			return activePhone && oPhone && oPhone === activePhone;
+		});
+		const lastHourOrders = allOrders.filter((o) => parseOrderTs(o) >= oneHourAgo);
 		res.json({
 			success: true,
 			data: {
 				data: {
-					orders: allOrders
+					orders: allOrders,
+					accountOrders,
+					lastHourOrders,
 				}
 			}
 		});

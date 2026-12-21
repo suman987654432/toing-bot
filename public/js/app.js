@@ -4,6 +4,7 @@ if (window.Telegram && window.Telegram.WebApp) {
 	tg.ready();
 	tg.expand();
 }
+
 function escapeHtml(str) {
 	return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
@@ -350,7 +351,6 @@ function copyAccountSession(id) {
 		prompt('Copy session JSON:', session);
 	}
 }
-
 const selectedAccountIds = new Set();
 
 function updateBulkPanelUI() {
@@ -394,7 +394,6 @@ function deselectAllAccounts() {
 	selectedAccountIds.clear();
 	renderAccountsList();
 }
-
 async function bulkExportAccounts() {
 	const ids = Array.from(selectedAccountIds);
 	if (!ids.length) return showToast('Select at least 1 account', true);
@@ -407,8 +406,12 @@ async function bulkExportAccounts() {
 	try {
 		const res = await fetch('/api/accounts/bulk-export', {
 			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ ids }),
+			headers: {
+				'Content-Type': 'application/json'
+			},
+			body: JSON.stringify({
+				ids
+			}),
 		});
 		const data = await res.json();
 		if (!data.success) {
@@ -432,15 +435,19 @@ async function bulkExportAccounts() {
 		}
 	}
 }
-
 async function bulkMarkAccounts(isUsed) {
 	const ids = Array.from(selectedAccountIds);
 	if (!ids.length) return;
 	try {
 		const res = await fetch('/api/accounts/bulk-status', {
 			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ ids, isUsed }),
+			headers: {
+				'Content-Type': 'application/json'
+			},
+			body: JSON.stringify({
+				ids,
+				isUsed
+			}),
 		});
 		const data = await res.json();
 		if (data.success) {
@@ -453,7 +460,6 @@ async function bulkMarkAccounts(isUsed) {
 		showToast('Failed to update status', true);
 	}
 }
-
 async function bulkDeleteAddresses() {
 	const ids = Array.from(selectedAccountIds);
 	if (!ids.length) return;
@@ -461,8 +467,12 @@ async function bulkDeleteAddresses() {
 	try {
 		const res = await fetch('/api/accounts/bulk-delete-addresses', {
 			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ ids }),
+			headers: {
+				'Content-Type': 'application/json'
+			},
+			body: JSON.stringify({
+				ids
+			}),
 		});
 		const data = await res.json();
 		if (data.success) {
@@ -476,7 +486,6 @@ async function bulkDeleteAddresses() {
 		showToast('Failed to delete addresses', true);
 	}
 }
-
 async function bulkDeleteAccounts() {
 	const ids = Array.from(selectedAccountIds);
 	if (!ids.length) return;
@@ -484,8 +493,12 @@ async function bulkDeleteAccounts() {
 	try {
 		const res = await fetch('/api/accounts/bulk-delete', {
 			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ ids }),
+			headers: {
+				'Content-Type': 'application/json'
+			},
+			body: JSON.stringify({
+				ids
+			}),
 		});
 		const data = await res.json();
 		if (data.success) {
@@ -804,7 +817,6 @@ function toggleAccountDropdown(ev) {
 	renderAccountDropdown();
 	menu.classList.remove('hidden');
 }
-
 document.addEventListener('click', (e) => {
 	const menu = document.getElementById('accountDropdownMenu');
 	const pill = document.getElementById('activeAccountPill');
@@ -909,7 +921,6 @@ function openSearchAddressDrawer() {
 	}
 	document.getElementById('modalSearchAddressDrawer')?.classList.remove('hidden');
 }
-
 async function pickSearchDrawerAddress(id) {
 	closeModal('modalSearchAddressDrawer');
 	await selectDeliveryAddress(id);
@@ -1497,7 +1508,6 @@ function getFilteredSortedRestaurants() {
 	}
 	return list;
 }
-
 async function loadSearchDishesView(restaurants, query) {
 	const openRests = restaurants.filter((r) => r.isOpen).slice(0, 3);
 	if (!openRests.length) {
@@ -1511,14 +1521,20 @@ async function loadSearchDishesView(restaurants, query) {
 	let dishes = state.searchDishesCache[cacheKey];
 	if (!dishes) {
 		searchResults.innerHTML = getSkeletonHtml(4, true);
-		const results = await Promise.allSettled(
-			openRests.map(async (r) => {
-				const params = new URLSearchParams({ lat: String(lat), lng: String(lng), name: r.name || '' });
-				const res = await fetch(`/api/menu/${r.id}?${params.toString()}`);
-				const data = await res.json();
-				return (data.items || []).map((it) => ({ ...it, restId: r.id, restName: r.name }));
-			})
-		);
+		const results = await Promise.allSettled(openRests.map(async (r) => {
+			const params = new URLSearchParams({
+				lat: String(lat),
+				lng: String(lng),
+				name: r.name || ''
+			});
+			const res = await fetch(`/api/menu/${r.id}?${params.toString()}`);
+			const data = await res.json();
+			return (data.items || []).map((it) => ({
+				...it,
+				restId: r.id,
+				restName: r.name
+			}));
+		}));
 		const allDishes = [];
 		for (const res of results) {
 			if (res.status === 'fulfilled' && Array.isArray(res.value)) {
@@ -1538,6 +1554,7 @@ async function loadSearchDishesView(restaurants, query) {
 	openNowText.textContent = 'dishes';
 	let html = '';
 	dishes.forEach((item) => {
+		const dPct = (item.originalPrice && item.originalPrice > item.price) ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100) : 0;
 		html += `
       <div class="dish-item-card" onclick="selectRestaurant('${item.restId}')" style="cursor:pointer;">
         <div class="dish-item-info">
@@ -1547,9 +1564,9 @@ async function loadSearchDishesView(restaurants, query) {
           </div>
           <div class="dish-item-name">${escapeHtml(item.name)}</div>
           <div class="dish-price-row">
-            <span class="dish-price">₹${item.price}</span>
+            ${dPct > 0 ? `<span class="dish-orig-price">₹${item.originalPrice}</span><span class="dish-price-pill">₹${item.price}</span>` : `<span class="dish-price">₹${item.price}</span>`}
           </div>
-          ${item.originalPrice && item.originalPrice > item.price ? `<div class="dish-other-apps"><span>👀</span><span>Other apps: ₹${item.originalPrice}</span></div>` : ''}
+          ${dPct > 0 ? `<div class="dish-our-bot-lower"><span>👀</span><span>Our app: ${dPct}% lower</span></div>` : ''}
         </div>
         <div class="dish-img-action-wrap">
           ${item.imageUrl ? `<img class="dish-thumb-img" loading="lazy" decoding="async" src="${item.imageUrl}" alt="${escapeHtml(item.name)}" />` : '<div class="dish-thumb-empty"></div>'}
@@ -1615,7 +1632,6 @@ function renderSearchResults() {
 	});
 	searchResults.innerHTML = html;
 }
-
 async function performSearch() {
 	if (!state.selectedAddress || !state.selectedAddress.lat || !state.selectedAddress.lng) {
 		restaurantsCountNum.textContent = '0';
@@ -1692,11 +1708,13 @@ if (inputSearchQuery) {
 function normalizeBrandName(name) {
 	return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
+
 function getOutletCacheKey(rest) {
 	const lat = Number(state.selectedAddress?.lat || 25.6074).toFixed(4);
 	const lng = Number(state.selectedAddress?.lng || 85.1587).toFixed(4);
 	return `${normalizeBrandName(rest?.name)}:${lat},${lng}`;
 }
+
 function filterMatchingOutlets(list, rest) {
 	const target = normalizeBrandName(rest?.name);
 	const map = new Map();
@@ -1706,11 +1724,15 @@ function filterMatchingOutlets(list, rest) {
 		const rn = normalizeBrandName(r.name);
 		if (!target || !rn || rn === target || rn.includes(target) || target.includes(rn)) {
 			const existing = map.get(String(r.id));
-			map.set(String(r.id), existing ? { ...existing, ...r } : r);
+			map.set(String(r.id), existing ? {
+				...existing,
+				...r
+			} : r);
 		}
 	}
 	return Array.from(map.values());
 }
+
 function updateOutletBadgeCount(rest, outlets = null) {
 	const badgeEl = document.getElementById('menuOutletBadge');
 	if (!badgeEl) return;
@@ -1729,8 +1751,15 @@ async function fetchRestaurantOutlets(rest) {
 	if (!q) return filterMatchingOutlets(state.lastRestaurants, rest);
 	const res = await fetch('/api/search', {
 		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ query: q, lat, lng, city }),
+		headers: {
+			'Content-Type': 'application/json'
+		},
+		body: JSON.stringify({
+			query: q,
+			lat,
+			lng,
+			city
+		}),
 	});
 	if (!res.ok) throw new Error(`HTTP ${res.status}`);
 	const data = await res.json();
@@ -1794,6 +1823,7 @@ async function openOutletPicker() {
 		listEl.innerHTML = '<div style="padding:14px; text-align:center; color:#ef4444; font-size:13px;">Failed to load outlets.</div>';
 	}
 }
+
 function switchOutlet(id) {
 	closeModal('modalOutletPicker');
 	const rest = state.selectedRestaurant;
@@ -1809,6 +1839,7 @@ function switchOutlet(id) {
 	}
 	selectRestaurant(id);
 }
+
 function selectRestaurant(id, encName, encArea, isOpen = true) {
 	const rest = (state.lastRestaurants || []).find((r) => String(r.id) === String(id)) || {
 		id,
@@ -1949,8 +1980,8 @@ function toggleCategoryAccordion(catId) {
 		}
 	}
 }
-
 let _menuRenderToken = 0;
+
 function renderMenuItems() {
 	const menuContainer = document.getElementById('menuItemsList');
 	if (!menuContainer || !state.currentMenu || !state.currentMenu.items) return;
@@ -2012,9 +2043,9 @@ function renderMenuItems() {
             </div>
             <div class="dish-item-name">${item.name}</div>
             <div class="dish-price-row">
-              <span class="dish-price">₹${item.price}</span>
+              ${discountPct > 0 ? `<span class="dish-orig-price">₹${item.originalPrice}</span><span class="dish-price-pill">₹${item.price}</span>` : `<span class="dish-price">₹${item.price}</span>`}
             </div>
-            ${item.originalPrice && item.originalPrice > item.price ? `<div class="dish-other-apps"><span>👀</span><span>Other apps: ₹${item.originalPrice}</span></div>` : ''}
+            ${discountPct > 0 ? `<div class="dish-our-bot-lower"><span>👀</span><span>Our bot: ${discountPct}% lower</span></div>` : ''}
             ${isOutOfStock ? `<div style="margin-top:4px; display:inline-block; font-size:11px; font-weight:700; color:#be185d; background:#fdf2f8; padding:2px 8px; border-radius:6px;">${escapeHtml(item.nextAvailableText || 'Currently unavailable')}</div>` : ''}
             ${item.description ? `<div class="dish-item-desc">${item.description}</div>` : ''}
           </div>
@@ -2175,7 +2206,6 @@ function updateCustomiseTotal() {
 	if (footerTotal) footerTotal.textContent = `₹${rounded}`;
 	if (btnPrice) btnPrice.textContent = `₹${rounded}`;
 }
-
 async function confirmCustomiseAddToCart() {
 	if (!currentCustomisingDish || !state.currentMenu) return;
 	const rest = state.currentMenu.restaurant;
@@ -2244,7 +2274,6 @@ async function confirmCustomiseAddToCart() {
 	updateFloatingCartBar();
 	updateCartView();
 }
-
 async function handleAddToCart(itemId) {
 	if (!state.currentMenu) return;
 	const item = state.currentMenu.items.find((i) => String(i.id) === String(itemId));
@@ -2333,7 +2362,6 @@ function updateFloatingCartBar() {
 		bar.classList.add('hidden');
 	}
 }
-
 async function clearCart() {
 	if (!(await tgConfirm('Clear all items from your cart?'))) return;
 	state.cart.items = {};
@@ -3174,7 +3202,6 @@ function clearCartAfterOrder() {
 	updateFloatingCartBar();
 	updateCartView();
 }
-
 let paymentPollCleanup = null;
 let paymentCheckInFlight = false;
 let paymentPollToken = 0;
@@ -3301,7 +3328,6 @@ function openPaymentFlowModal(info) {
 	const pollStartedAt = Date.now();
 	let attempts = 0;
 	let lastResumeCheckAt = 0;
-
 	const onResumeCheck = () => {
 		if (document.visibilityState === 'hidden') return;
 		if (modal.classList.contains('hidden')) {
@@ -3319,7 +3345,6 @@ function openPaymentFlowModal(info) {
 		document.removeEventListener('visibilitychange', onResumeCheck);
 		window.removeEventListener('focus', onResumeCheck);
 	};
-
 	paymentPollTimer = setInterval(async () => {
 		if (modal.classList.contains('hidden') || myToken !== paymentPollToken) {
 			stopPaymentPolling();
@@ -3334,7 +3359,6 @@ function openPaymentFlowModal(info) {
 		await checkAndConfirmPayment(orderId, paasId, paymentCode, true, myToken);
 	}, 3000);
 }
-
 async function finalizeConfirmedPayment(orderId, cfData) {
 	stopPaymentPolling();
 	showToast(cfData?.success ? `🎉 Order #${orderId} Confirmed!` : `Order #${orderId} placed!`);
@@ -3344,7 +3368,6 @@ async function finalizeConfirmedPayment(orderId, cfData) {
 	fetchOrders();
 	openOrderDetails(orderId);
 }
-
 async function checkAndConfirmPayment(orderId, paasId, paymentCode = 'UPIIntent', isAuto = false, pollToken = paymentPollToken) {
 	if (isAuto && (paymentCheckInFlight || pollToken !== paymentPollToken)) return;
 	const statusBox = document.getElementById('vpaLiveStatusBox');
@@ -3391,9 +3414,7 @@ async function checkAndConfirmPayment(orderId, paasId, paymentCode = 'UPIIntent'
 					await finalizeConfirmedPayment(orderId, cfData);
 					return;
 				}
-				const pendingMsg = typeof cfData.error === 'string' && cfData.error.trim()
-					? cfData.error.trim()
-					: 'Payment still pending. Please approve in UPI app.';
+				const pendingMsg = typeof cfData.error === 'string' && cfData.error.trim() ? cfData.error.trim() : 'Payment still pending. Please approve in UPI app.';
 				setVpaStatusMessage(`⏳ ${pendingMsg}`, '#d97706');
 				showToast(pendingMsg, true);
 			}
@@ -3413,9 +3434,7 @@ async function checkAndConfirmPayment(orderId, paasId, paymentCode = 'UPIIntent'
 				await finalizeConfirmedPayment(orderId, cfData);
 				return;
 			}
-			const errMsg = typeof cfData.error === 'string' && cfData.error.trim()
-				? cfData.error.trim()
-				: 'Payment not confirmed yet';
+			const errMsg = typeof cfData.error === 'string' && cfData.error.trim() ? cfData.error.trim() : 'Payment not confirmed yet';
 			setVpaStatusMessage(`⏳ ${errMsg}`, '#d97706');
 			showToast(errMsg, true);
 		}
@@ -3443,24 +3462,40 @@ function closeOrderDetails() {
 	if (detailView) detailView.classList.add('hidden');
 	if (listCard) listCard.classList.remove('hidden');
 }
-async function fetchOrders() {
-	closeOrderDetails();
+function setOrdersFilterTab(tab) {
+	state.ordersTab = tab === 'last1h' ? 'last1h' : 'account';
+	document.getElementById('tabOrdersAccount')?.classList.toggle('active', state.ordersTab === 'account');
+	document.getElementById('tabOrdersLast1h')?.classList.toggle('active', state.ordersTab === 'last1h');
+	renderOrdersList();
+}
+
+function renderOrdersList() {
 	const container = document.getElementById('ordersList');
-	container.innerHTML = getSkeletonHtml(3, false);
-	setButtonLoading('btnRefreshOrders', true, 'Refreshing...', true);
-	try {
-		const res = await fetch('/api/orders');
-		const data = await res.json();
-		const orders = data.data?.data?.orders || data.orders || [];
-		if (orders.length === 0) {
-			container.innerHTML = '<div class="empty-hint">No past orders found for this account.</div>';
-			return;
-		}
-		let html = '';
-		state.ordersCache = orders;
-		orders.forEach((o) => {
-			const itemsList = o.items ? o.items.map((it) => `${it.name} (x${it.quantity})`).join(', ') : '';
-			html += `
+	if (!container) return;
+	const mode = state.ordersTab || 'account';
+	const orders = mode === 'last1h' ? (state.lastHourOrders || []) : (state.accountOrders || state.ordersCache || []);
+	const countEl = document.getElementById('ordersLast1hCount');
+	if (countEl) countEl.textContent = (state.lastHourOrders || []).length;
+	if (orders.length === 0) {
+		const sub = mode === 'last1h' ? 'No orders placed in the last 1 hour.' : 'This account has no orders yet.';
+		container.innerHTML = `
+      <div class="orders-empty-box">
+        <div class="orders-empty-icon">🛍️</div>
+        <div class="orders-empty-title">No Orders Found</div>
+        <div class="orders-empty-sub">${sub}</div>
+        <button type="button" class="btn-secondary btn-sm" id="btnRefreshOrders" onclick="fetchOrders()" style="border-radius:999px; padding:8px 16px;">🔄 Refresh</button>
+      </div>
+    `;
+		return;
+	}
+	let html = `
+    <div style="display:flex; justify-content:flex-end; margin-bottom:10px;">
+      <button type="button" class="btn-secondary btn-sm" id="btnRefreshOrders" onclick="fetchOrders()" style="border-radius:999px;">🔄 Refresh</button>
+    </div>
+  `;
+	orders.forEach((o) => {
+		const itemsList = o.items ? o.items.map((it) => `${it.name} (x${it.quantity})`).join(', ') : '';
+		html += `
         <div class="address-card-item" style="cursor:pointer;" onclick="openOrderDetails('${o.order_id}')">
           <div class="address-card-top">
             <span class="badge-tag tag-other">ORDER #${o.order_id}</span>
@@ -3472,8 +3507,24 @@ async function fetchOrders() {
           <div style="font-size:11px; color:var(--primary); font-weight:700; margin-top:6px; text-align:right;">Tap to track & view details ›</div>
         </div>
       `;
-		});
-		container.innerHTML = html;
+	});
+	container.innerHTML = html;
+}
+
+async function fetchOrders() {
+	closeOrderDetails();
+	const container = document.getElementById('ordersList');
+	container.innerHTML = getSkeletonHtml(3, false);
+	setButtonLoading('btnRefreshOrders', true, 'Refreshing...', true);
+	try {
+		const res = await fetch('/api/orders');
+		const data = await res.json();
+		const payload = data.data?.data || {};
+		const orders = payload.orders || data.orders || [];
+		state.ordersCache = orders;
+		state.accountOrders = payload.accountOrders || orders;
+		state.lastHourOrders = payload.lastHourOrders || [];
+		renderOrdersList();
 	} catch (e) {
 		container.innerHTML = '<div class="empty-hint">Failed to load orders from Swiggy.</div>';
 	} finally {

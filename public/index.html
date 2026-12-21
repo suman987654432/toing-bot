@@ -1858,6 +1858,37 @@ button svg {
   gap: 4px;
 }
 
+.dish-price-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fce7f3;
+  color: #be185d;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+body.dark-theme .dish-price-pill {
+  background: rgba(236, 72, 153, 0.22);
+  color: #f472b6;
+}
+
+.dish-our-bot-lower {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #9d174d;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+body.dark-theme .dish-our-bot-lower {
+  color: #f472b6;
+}
+
 .rest-offer-pill {
   display: inline-block;
   margin-top: 6px;
@@ -3839,9 +3870,80 @@ body.dark-theme .store-bot-banner {
 }
 
 button.is-loading,
-button:disabled {
-  opacity: 0.78;
-  cursor: not-allowed;
+.orders-seg-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 4px;
+  margin-bottom: 14px;
+  box-shadow: var(--card-shadow);
+}
+.orders-seg-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 9px 10px;
+  border-radius: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.16s ease;
+}
+.orders-seg-tab.active {
+  background: var(--bg-app);
+  color: var(--text-main);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+.orders-seg-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--border-color);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+.orders-seg-tab.active .orders-seg-count {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+.orders-empty-box {
+  text-align: center;
+  padding: 36px 16px;
+}
+.orders-empty-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--primary-light);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  margin-bottom: 12px;
+}
+.orders-empty-title {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text-main);
+  margin-bottom: 4px;
+}
+.orders-empty-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 16px;
 }
 
 /* =========================================================
@@ -4597,14 +4699,18 @@ select:focus {
 
       <!-- ================= 5. ORDERS VIEW ================= -->
       <section id="tab-orders" class="view-panel">
+        <div class="orders-seg-bar">
+          <button type="button" class="orders-seg-tab active" id="tabOrdersAccount" onclick="setOrdersFilterTab('account')">
+            <span>🧾</span>
+            <span>This Account</span>
+          </button>
+          <button type="button" class="orders-seg-tab" id="tabOrdersLast1h" onclick="setOrdersFilterTab('last1h')">
+            <span>⚡</span>
+            <span>Last 1 Hour</span>
+            <span class="orders-seg-count" id="ordersLast1hCount">0</span>
+          </button>
+        </div>
         <div class="card" id="ordersListCard">
-          <div class="card-header">
-            <div class="card-title">
-              <div class="title-icon-box">🕒</div>
-              <span>Past Orders</span>
-            </div>
-            <button class="btn-secondary btn-sm" id="btnRefreshOrders" onclick="fetchOrders()">Refresh</button>
-          </div>
           <div id="ordersList" class="orders-container"></div>
         </div>
         <div id="orderDetailView" class="hidden"></div>

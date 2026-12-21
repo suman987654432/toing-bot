@@ -1252,6 +1252,16 @@ const SwiggyService = {
 				if (metaList >= 1 && metaList <= 5000 && metaList > (price || 0) && (!originalPrice || metaList > originalPrice)) {
 					originalPrice = metaList;
 				}
+				// 2b. If Toing dish metadata explicitly states "X% lower" and originalPrice wasn't parsed, derive it
+				if (price > 0 && (!originalPrice || originalPrice <= price)) {
+					const lowerMatch = fullChunk.match(/\b([1-9][0-9]?)%\s*lower\b/i);
+					if (lowerMatch) {
+						const pct = parseInt(lowerMatch[1], 10);
+						if (pct >= 5 && pct <= 80) {
+							originalPrice = Math.round(price / (1 - pct / 100));
+						}
+					}
+				}
 				// 3. Last resort: Tag 0x15 (float32 price in paise)
 				if (!price) {
 					for (let i = 0; i < chunkBuf.length - 4; i++) {
