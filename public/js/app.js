@@ -1569,7 +1569,7 @@ async function loadSearchDishesView(restaurants, query) {
           ${dPct > 0 ? `<div class="dish-our-bot-lower"><span>👀</span><span>Our App: ${dPct}% lower</span></div>` : (item.originalPrice > item.price ? `<div class="dish-other-apps"><span>👀</span><span>Other apps: ₹${item.originalPrice}</span></div>` : '')}
         </div>
         <div class="dish-img-action-wrap">
-          ${item.imageUrl ? `<img class="dish-thumb-img" loading="lazy" decoding="async" src="${item.imageUrl}" alt="${escapeHtml(item.name)}" onerror="if(!this.dataset.retried){this.dataset.retried='1'; this.src=this.src.replace('media-assets.swiggy.com', 'toing-media-assets.swiggy.com');}else{this.style.display='none';}" />` : '<div class="dish-thumb-empty"></div>'}
+          ${item.imageUrl ? `<img class="dish-thumb-img" loading="lazy" decoding="async" src="${item.imageUrl}" alt="${escapeHtml(item.name)}" onerror="if(!this.dataset.retried){this.dataset.retried='1'; this.src=this.src.replace('media-assets.swiggy.com', 'toing-media-assets.swiggy.com');}else{this.outerHTML='<div class=\\'dish-thumb-empty\\' style=\\'display:flex;align-items:center;justify-content:center;font-size:26px;\\'>🍽️</div>';}" />` : '<div class="dish-thumb-empty" style="display:flex;align-items:center;justify-content:center;font-size:26px;">🍽️</div>'}
           <div class="dish-btn-overlay">
             <button class="dish-add-pill-btn">VIEW</button>
           </div>
@@ -2050,7 +2050,7 @@ function renderMenuItems() {
             ${item.description ? `<div class="dish-item-desc">${item.description}</div>` : ''}
           </div>
           <div class="dish-img-action-wrap">
-            ${item.imageUrl ? `<img class="dish-thumb-img" style="${isOutOfStock ? 'filter:grayscale(1);' : ''}" loading="lazy" decoding="async" src="${item.imageUrl}" alt="${item.name}" onerror="if(!this.dataset.retried){this.dataset.retried='1'; this.src=this.src.replace('media-assets.swiggy.com', 'toing-media-assets.swiggy.com');}else{this.style.display='none';}" />` : '<div class="dish-thumb-empty"></div>'}
+            ${item.imageUrl ? `<img class="dish-thumb-img" style="${isOutOfStock ? 'filter:grayscale(1);' : ''}" loading="lazy" decoding="async" src="${item.imageUrl}" alt="${item.name}" onerror="if(!this.dataset.retried){this.dataset.retried='1'; this.src=this.src.replace('media-assets.swiggy.com', 'toing-media-assets.swiggy.com');}else{this.outerHTML='<div class=\\'dish-thumb-empty\\' style=\\'display:flex;align-items:center;justify-content:center;font-size:26px;\\'>🍽️</div>';}" />` : '<div class="dish-thumb-empty" style="display:flex;align-items:center;justify-content:center;font-size:26px;">🍽️</div>'}
             <div class="dish-btn-overlay">
               ${isOutOfStock ? `
                 <button class="dish-add-pill-btn" disabled style="background:#e2e8f0; color:#64748b; border-color:#cbd5e1; cursor:not-allowed; font-size:11px;">Unavailable</button>
