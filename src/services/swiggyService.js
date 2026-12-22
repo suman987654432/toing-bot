@@ -145,29 +145,14 @@ const SwiggyService = {
 		}
 	},
 	// Upgrade a regular Swiggy TID to an official Toing-channel TID (xchannel~toing-app) via shell_login_check
-	async ensureToingSession({
-		tid = '',
-		token = '',
-		sid = '',
-		deviceId = '',
-		lat = '23.2571349',
-		lng = '77.4606519'
-	} = {}) {
-		if (!tid || !token) return {
-			tid,
-			sid,
-			upgraded: false
-		};
+	async ensureToingSession({ tid = '', token = '', sid = '', deviceId = '', lat = '23.2571349', lng = '77.4606519' } = {}) {
+		if (!tid || !token) return { tid, sid, upgraded: false };
 		try {
 			const parts = String(tid).split('.');
 			if (parts.length >= 2) {
 				const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
 				if (String(payload?.sub || '').includes('xchannel~toing-app')) {
-					return {
-						tid,
-						sid: sid || String(payload?.sid || ''),
-						upgraded: false
-					};
+					return { tid, sid: sid || String(payload?.sid || ''), upgraded: false };
 				}
 			}
 		} catch (e) {}
@@ -204,11 +189,7 @@ const SwiggyService = {
 				}
 			}
 		} catch (e) {}
-		return {
-			tid,
-			sid,
-			upgraded: false
-		};
+		return { tid, sid, upgraded: false };
 	},
 	/* ==========================================================
 	   1. AUTHENTICATION & SESSION
@@ -444,6 +425,7 @@ const SwiggyService = {
 		const resolvedUid = String(userId || claims.userId || '').trim();
 		const resolvedSid = String(ctx.sid || claims.sid || '').trim();
 		const deviceId = String(ctx.deviceId || DEFAULT_DISC_HEADERS.deviceid || '').trim();
+
 		const fetchShare = async (cookieStr, uidStr = '') => {
 			const headers = {
 				'user-agent': ua,
@@ -485,14 +467,13 @@ const SwiggyService = {
 				},
 			};
 		};
+
 		try {
 			if (tid && token) {
 				let swToken = '';
 				try {
 					const pageRes = await axios.get(refUrl, {
-						headers: {
-							'user-agent': ua
-						},
+						headers: { 'user-agent': ua },
 						timeout: 5000,
 						validateStatus: () => true,
 					});
@@ -505,7 +486,14 @@ const SwiggyService = {
 						}
 					}
 				} catch (e) {}
-				const cookieParts = ['is_app=1', 'platform=Swiggy-Android', 'a_platform=an', '_is_logged_in=1', `tid=${tid}`, `token=${token}`, ];
+				const cookieParts = [
+					'is_app=1',
+					'platform=Swiggy-Android',
+					'a_platform=an',
+					'_is_logged_in=1',
+					`tid=${tid}`,
+					`token=${token}`,
+				];
 				if (swToken) cookieParts.push(`__SW=${swToken}`);
 				if (deviceId) {
 					cookieParts.push(`_device_id=${deviceId}`);
@@ -522,9 +510,7 @@ const SwiggyService = {
 				const envUidMatch = process.env.SWIGGY_WEB_COOKIE.match(/(?:^|;\s*)_cid=([^;]+)/);
 				let envUid = resolvedUid;
 				if (envUidMatch?.[1]) {
-					try {
-						envUid = Buffer.from(decodeURIComponent(envUidMatch[1]), 'base64').toString('utf8') || envUid;
-					} catch (e) {}
+					try { envUid = Buffer.from(decodeURIComponent(envUidMatch[1]), 'base64').toString('utf8') || envUid; } catch (e) {}
 				}
 				return await fetchShare(process.env.SWIGGY_WEB_COOKIE, envUid);
 			}
@@ -958,7 +944,10 @@ const SwiggyService = {
 				}
 				const cuisines = cuisinesList.length > 0 ? cuisinesList.slice(0, 3).join(', ') : 'Fast Food, Rolls';
 				// 8b. Real Offer / Lower-Price Badge & Image Overlay (e.g. "30% LOWER PRICES vs OTHER APPS", "OFFER ITEMS", "OFFLINE MENU PRICE MATCH")
-				const offerMatch = chunk.match(/([0-9]{1,2}%\s+LOWER\s+PRICES\s+vs\s+OTHER\s+APPS)/i) || chunk.match(/(LOWER\s+PRICES\s+vs\s+OTHER\s+APPS)/i) || chunk.match(/([0-9]{1,2}%\s+OFF(?:\s+UPTO\s+₹?[0-9]+)?|FLAT\s+₹?[0-9]+\s+OFF)/i);
+				const offerMatch =
+					chunk.match(/([0-9]{1,2}%\s+LOWER\s+PRICES\s+vs\s+OTHER\s+APPS)/i) ||
+					chunk.match(/(LOWER\s+PRICES\s+vs\s+OTHER\s+APPS)/i) ||
+					chunk.match(/([0-9]{1,2}%\s+OFF(?:\s+UPTO\s+₹?[0-9]+)?|FLAT\s+₹?[0-9]+\s+OFF)/i);
 				const offerBadge = offerMatch ? offerMatch[1].trim() : '';
 				let imgOfferTop = '';
 				let imgOfferMain = '';
@@ -1299,7 +1288,12 @@ const SwiggyService = {
 				const descMatch = cleanChunkText.match(/(?:\||\b)(Allergens:[^\|]+)/i) || cleanChunkText.match(/([A-Za-z0-9\s,\.\-]{25,120})(?=\|)/);
 				let description = descMatch ? descMatch[1].trim() : '';
 				if (description) {
-					description = description.split(/(?:FOOD_CATALOG|RX_THUMBNAIL|https?:\/\/)/i)[0].replace(/\)\*[a-zA-Z0-9]*$/i, '').replace(/\)\*.*$/, '').replace(/\s+/g, ' ').trim();
+					description = description
+						.split(/(?:FOOD_CATALOG|RX_THUMBNAIL|https?:\/\/)/i)[0]
+						.replace(/\)\*[a-zA-Z0-9]*$/i, '')
+						.replace(/\)\*.*$/, '')
+						.replace(/\s+/g, ' ')
+						.trim();
 					if (/[0-9a-f]{8}-[0-9a-f]{4}-/i.test(description) || /^[a-f0-9]{24,40}$/i.test(description) || /\.(?:jpe?g|png|webp|avif|ipa)[0-9]*$/i.test(description)) {
 						description = '';
 					}
@@ -1404,33 +1398,15 @@ const SwiggyService = {
 				const nudgeMatches = utf8Str.matchAll(/"siblingOutlet"\s*:\s*\{/g);
 				for (const m of nudgeMatches) {
 					const start = m.index + m[0].length - 1;
-					let depth = 0,
-						inStr = false,
-						esc = false,
-						end = -1;
+					let depth = 0, inStr = false, esc = false, end = -1;
 					for (let k = start; k < Math.min(utf8Str.length, start + 3000); k++) {
 						const ch = utf8Str[k];
-						if (esc) {
-							esc = false;
-							continue;
-						}
-						if (ch === '\\') {
-							esc = true;
-							continue;
-						}
-						if (ch === '"') {
-							inStr = !inStr;
-							continue;
-						}
+						if (esc) { esc = false; continue; }
+						if (ch === '\\') { esc = true; continue; }
+						if (ch === '"') { inStr = !inStr; continue; }
 						if (!inStr) {
 							if (ch === '{') depth++;
-							else if (ch === '}') {
-								depth--;
-								if (depth === 0) {
-									end = k + 1;
-									break;
-								}
-							}
+							else if (ch === '}') { depth--; if (depth === 0) { end = k + 1; break; } }
 						}
 					}
 					if (end !== -1) {
@@ -1682,82 +1658,82 @@ const SwiggyService = {
 				payer_vpa: String(orderData.upiVpa).trim(),
 				save_vpa: false
 			} : (isBhimCoupon ? {
-				intent_app: 'in.org.npci.upiapp',
-				transaction_mode: '',
-				intent_app_display_name: 'BHIM',
-			} : (isNaviCoupon ? {
-				intent_app: 'com.naviapp',
-				transaction_mode: '',
-				intent_app_display_name: 'Navi',
-			} : {
-				intent_app: 'com.google.android.apps.nbu.paisa.user',
-				transaction_mode: '',
-				intent_app_display_name: 'Google Pay',
+					intent_app: 'in.org.npci.upiapp',
+					transaction_mode: '',
+					intent_app_display_name: 'BHIM',
+				} : (isNaviCoupon ? {
+					intent_app: 'com.naviapp',
+					transaction_mode: '',
+					intent_app_display_name: 'Navi',
+				} : {
+					intent_app: 'com.google.android.apps.nbu.paisa.user',
+					transaction_mode: '',
+					intent_app_display_name: 'Google Pay',
 			})),
-			force_validate_coupon: false,
-			transaction_amount: amount,
-			selected_split_pay_amounts: {},
-			twid_rewards_meta: {},
-			place_order_source: 'payment',
-			lat: String(orderData.lat || '25.6074'),
-			lng: String(orderData.lng || '85.1587'),
-			addressId: String(orderData.addressId || ''),
-			paymentMethod: isUpiCollect ? 'UPI' : (orderData.paymentMethod || 'UPIIntent'),
-			useJuspayNative: !isUpiCollect,
-			paymentReturnUrl: '',
-			orderComments: String(orderData.cookingRequest || ''),
-			paymentAmount: String(amount),
-			address_id: String(orderData.addressId || ''),
-			payment_cod_method: isUpiCollect ? 'UPI' : 'UPIIntent',
-			order_comments: String(orderData.cookingRequest || ''),
-			user_flow_info: {},
-		};
-		try {
-			const extraHeaders = {};
-			if (orderData.cartId) extraHeaders['cartid'] = String(orderData.cartId);
-			if (orderData.addressId) {
-				extraHeaders['addressid'] = String(orderData.addressId);
-				extraHeaders['cartaddressid'] = String(orderData.addressId);
-			}
-			if (orderData.lat !== undefined && orderData.lng !== undefined) {
-				extraHeaders['lat'] = String(orderData.lat);
-				extraHeaders['latitude'] = String(orderData.lat);
-				extraHeaders['lng'] = String(orderData.lng);
-				extraHeaders['longitude'] = String(orderData.lng);
-			}
-			const response = await axios.post(url, payload, {
-				headers: buildPaymentHeaders(tid, token, userId, extraHeaders),
-				timeout: 15000,
-			});
-			const d = response.data || {};
-			const od = d.data?.order_data || {};
-			const orderId = od.order_id ? String(od.order_id) : '';
-			const paasId = String(od.payment_txn_id || od.payment_info_v2?.payment_transactions?.[0]?.marketplace_reference_id || od.targeted_marketplace_payment_reference_id || '');
-			const rawStr = JSON.stringify(d);
-			const upiMatch = rawStr.match(/upi:\/\/pay\?[^"\\]+/);
-			const ofoToken = od.user_flow_info?.flow_data?.message_id || d.data?.user_flow_info?.flow_data?.message_id || od.message_id || '';
-			const ofoTrackingUrl = ofoToken ? `https://www.swiggy.com/toing/ofo/track/${ofoToken}` : '';
-			return {
-				success: d.statusCode === 0 && Boolean(orderId),
-				statusCode: d.statusCode,
-				statusMessage: d.statusMessage || '',
-				orderId,
-				paasId,
-				ofoToken,
-				ofoTrackingUrl,
-				amount: od.order_total || amount,
-				upiUri: upiMatch ? upiMatch[0] : '',
-				data: d,
-			};
-		} catch (error) {
-			return {
-				success: false,
-				error: error.response?.data?.statusMessage || error.response?.data || error.message,
-			};
-		}
-	},
-	// Confirm Order (from pay_toing.har)
-	async confirmOrder(orderId, tid = '', token = '', userId = '') {
+	force_validate_coupon: false,
+	transaction_amount: amount,
+	selected_split_pay_amounts: {},
+	twid_rewards_meta: {},
+	place_order_source: 'payment',
+	lat: String(orderData.lat || '25.6074'),
+	lng: String(orderData.lng || '85.1587'),
+	addressId: String(orderData.addressId || ''),
+	paymentMethod: isUpiCollect ? 'UPI' : (orderData.paymentMethod || 'UPIIntent'),
+	useJuspayNative: !isUpiCollect,
+	paymentReturnUrl: '',
+	orderComments: String(orderData.cookingRequest || ''),
+	paymentAmount: String(amount),
+	address_id: String(orderData.addressId || ''),
+	payment_cod_method: isUpiCollect ? 'UPI' : 'UPIIntent',
+	order_comments: String(orderData.cookingRequest || ''),
+	user_flow_info: {},
+};
+try {
+	const extraHeaders = {};
+	if (orderData.cartId) extraHeaders['cartid'] = String(orderData.cartId);
+	if (orderData.addressId) {
+		extraHeaders['addressid'] = String(orderData.addressId);
+		extraHeaders['cartaddressid'] = String(orderData.addressId);
+	}
+	if (orderData.lat !== undefined && orderData.lng !== undefined) {
+		extraHeaders['lat'] = String(orderData.lat);
+		extraHeaders['latitude'] = String(orderData.lat);
+		extraHeaders['lng'] = String(orderData.lng);
+		extraHeaders['longitude'] = String(orderData.lng);
+	}
+	const response = await axios.post(url, payload, {
+		headers: buildPaymentHeaders(tid, token, userId, extraHeaders),
+		timeout: 15000,
+	});
+	const d = response.data || {};
+	const od = d.data?.order_data || {};
+	const orderId = od.order_id ? String(od.order_id) : '';
+	const paasId = String(od.payment_txn_id || od.payment_info_v2?.payment_transactions?.[0]?.marketplace_reference_id || od.targeted_marketplace_payment_reference_id || '');
+	const rawStr = JSON.stringify(d);
+	const upiMatch = rawStr.match(/upi:\/\/pay\?[^"\\]+/);
+	const ofoToken = od.user_flow_info?.flow_data?.message_id || d.data?.user_flow_info?.flow_data?.message_id || od.message_id || '';
+	const ofoTrackingUrl = ofoToken ? `https://www.swiggy.com/toing/ofo/track/${ofoToken}` : '';
+	return {
+		success: d.statusCode === 0 && Boolean(orderId),
+		statusCode: d.statusCode,
+		statusMessage: d.statusMessage || '',
+		orderId,
+		paasId,
+		ofoToken,
+		ofoTrackingUrl,
+		amount: od.order_total || amount,
+		upiUri: upiMatch ? upiMatch[0] : '',
+		data: d,
+	};
+} catch (error) {
+	return {
+		success: false,
+		error: error.response?.data?.statusMessage || error.response?.data || error.message,
+	};
+}
+},
+// Confirm Order (from pay_toing.har)
+async confirmOrder(orderId, tid = '', token = '', userId = '') {
 		const url = `https://payments.swiggy.com/api/v3/order/confirm?order_id=${orderId}`;
 		try {
 			const response = await axios.post(url, {}, {
@@ -1781,264 +1757,264 @@ const SwiggyService = {
 	},
 	// Check UPI Transaction Status (1:1 pay_toing.har)
 	async getVpaTxnStatus(paasId = '', paymentCode = 'UPIIntent', tid = '', token = '', userId = '') {
-		const url = `https://payments.swiggy.com/api/v3/vpa-txn-status?paas_id=${encodeURIComponent(paasId)}&payment_code=${encodeURIComponent(paymentCode || 'UPIIntent')}`;
-		try {
-			const response = await axios.get(url, {
-				headers: buildPaymentHeaders(tid, token, userId),
-				timeout: 10000,
-			});
-			const rawData = response.data?.data;
-			const rawStatus = typeof rawData === 'string' ? rawData : (rawData?.status || rawData?.txn_status || rawData?.payment_status || 'pending');
-			const norm = String(rawStatus || 'pending').trim().toLowerCase();
-			let status = norm;
-			if (['success', 'completed', 'txn_success', 'state_success', 'paid'].includes(norm)) status = 'success';
-			else if (['failed', 'failure', 'declined', 'cancelled', 'canceled', 'state_failed'].includes(norm)) status = 'failed';
-			return {
-				success: true,
-				status,
-				data: response.data,
-			};
-		} catch (error) {
-			return {
-				success: false,
-				status: 'error',
-				error: error.response?.data?.statusMessage || error.response?.data || error.message,
-			};
-		}
-	},
-	// Get Single Order Details (from chkout.swiggy.com)
-	async getSingleOrder(orderId, tid = '', token = '') {
-		const url = `https://chkout.swiggy.com/api/v1/order/getSingleOrder?order_id=${orderId}`;
-		try {
-			const response = await axios.get(url, {
-				headers: buildDiscHeaders(tid, token),
-				timeout: 10000,
-			});
-			return {
-				success: true,
-				data: response.data
-			};
-		} catch (error) {
-			return {
-				success: false,
-				error: error.response?.data || error.message
-			};
-		}
-	},
-	// Parse protobuf OrderDetails widgets from disc.swiggy.com/api/v1/account/orders
-	parseOrdersProtobuf(buf) {
-		const orders = [];
-		const str = Buffer.isBuffer(buf) ? buf.toString('latin1') : String(buf || '');
-		const marker = 'swiggy.gandalf.widgets.v2.OrderDetails';
-		let pos = 0;
-		const readLenStr = (chunk, idx) => {
-			if (idx < 0 || idx >= chunk.length) return '';
-			const len = chunk.charCodeAt(idx);
-			if (len > 0 && len < 140 && idx + 1 + len <= chunk.length) {
-				return Buffer.from(chunk.slice(idx + 1, idx + 1 + len), 'latin1').toString('utf8').trim();
-			}
-			return '';
-		};
-		while ((pos = str.indexOf(marker, pos)) !== -1) {
-			const nextPos = str.indexOf(marker, pos + marker.length);
-			const chunk = str.slice(pos + marker.length, nextPos !== -1 ? nextPos : pos + marker.length + 2500);
-			// Clean ASCII words for fallback
-			const words = chunk.replace(/[\x00-\x1F\x7F-\xFF]+/g, '|').split('|').map((w) => w.trim()).filter((w) => w.length >= 1);
-			const orderId = chunk.match(/\b([0-9]{12,18})\b/)?.[1] || '';
-			// Extract restaurant name (usually after order_id and restaurant_id)
-			let restaurantName = '';
-			const idIdx = words.findIndex((w) => w === orderId);
-			if (idIdx !== -1) {
-				for (let i = idIdx + 1; i < Math.min(idIdx + 5, words.length); i++) {
-					if (!/^[0-9]+$/.test(words[i]) && words[i].length >= 2) {
-						restaurantName = words[i].replace(/["*]+$/, '').trim();
-						break;
-					}
-				}
-			}
-			// Protobuf field tags inside OrderDetails:
-			// 0x2a = total ("₹52"), 0x32 = status ("Delivered"), 0x62 = items summary, 0x6a = order time
-			let orderTotal = '';
-			let orderStatus = '';
-			let itemsSummary = '';
-			let orderTime = '';
-			for (let i = 0; i < chunk.length - 3; i++) {
-				const b = chunk.charCodeAt(i);
-				if (b === 0x2a && !orderTotal) {
-					const v = readLenStr(chunk, i + 1);
-					const tm = v.match(/₹\s*([0-9]+(?:\.[0-9]+)?)/);
-					if (tm) orderTotal = tm[1];
-				} else if (b === 0x32 && !orderStatus) {
-					const v = readLenStr(chunk, i + 1);
-					if (/^[A-Za-z\s]{3,25}$/.test(v)) orderStatus = v;
-				} else if (b === 0x62 && !itemsSummary) {
-					const v = readLenStr(chunk, i + 1);
-					if (v.length >= 3 && /[A-Za-z]/.test(v) && !/[\x00-\x1F₹]/.test(v) && v !== 'delivery') itemsSummary = v;
-				} else if (b === 0x6a && !orderTime) {
-					const v = readLenStr(chunk, i + 1);
-					if (/^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|[0-9]{1,2})/i.test(v) && /\d{1,2}:\d{2}\s*(?:AM|PM)/i.test(v)) {
-						orderTime = v;
-					}
-				}
-			}
-			// Parse items from summary like "Rasedar subji (2),Egg bhujiya (1)"
-			const items = itemsSummary ? itemsSummary.split(',').map((part) => {
-				const m = part.trim().match(/^(.+?)\s*\((\d+)\)$/);
-				return m ? {
-					name: m[1].trim(),
-					quantity: parseInt(m[2], 10) || 1,
-					cost: 0
-				} : {
-					name: part.trim(),
-					quantity: 1,
-					cost: 0
-				};
-			}).filter((it) => it.name) : [];
-			if (orderId && !orders.some((o) => o.order_id === orderId)) {
-				orders.push({
-					order_id: orderId,
-					restaurant_name: restaurantName || 'Swiggy Toing Restaurant',
-					order_total: orderTotal || '0',
-					order_status: (orderStatus || 'DELIVERED').toUpperCase(),
-					delivery_address: '',
-					order_time: orderTime || 'Past Order',
-					items,
+			const url = `https://payments.swiggy.com/api/v3/vpa-txn-status?paas_id=${encodeURIComponent(paasId)}&payment_code=${encodeURIComponent(paymentCode || 'UPIIntent')}`;
+			try {
+				const response = await axios.get(url, {
+					headers: buildPaymentHeaders(tid, token, userId),
+					timeout: 10000,
 				});
-			}
-			pos += marker.length;
-		}
-		return orders;
-	},
-	// Get Orders List
-	async getOrders(orderCount = 10, tid = '', token = '', lat = 25.6074, lng = 85.1587) {
-		const url = `https://disc.swiggy.com/api/v1/account/orders?order_count=${orderCount}`;
-		try {
-			const response = await axios.get(url, {
-				headers: buildDiscHeaders(tid, token, {
-					latitude: String(lat),
-					longitude: String(lng),
-					'current-latitude': String(lat),
-					'current-longitude': String(lng),
-				}),
-				responseType: 'arraybuffer',
-				timeout: 12000,
-			});
-			const orders = this.parseOrdersProtobuf(response.data);
-			return {
-				success: true,
-				orders,
-				data: response.data,
-			};
-		} catch (error) {
-			return {
-				success: false,
-				orders: [],
-				error: error.response?.data || error.message
-			};
-		}
-	},
-	/* ==========================================================
-	   6. REWARDS & AUTOMATIONS (Direct from profile & disc)
-	   ========================================================== */
-	// Claim Referral / Reveal Reward (from toing_claim.har)
-	async claimReferral(referralCode, tid = '', token = '') {
-		const url = `https://profile.swiggy.com/api/v1/referral/reveal`;
-		try {
-			const response = await axios.post(url, {
-				campaign_id: 'ToingCampaign',
-				referral_code: String(referralCode || '1130EEDF').trim(),
-			}, {
-				headers: buildDiscHeaders(tid, token, {
-					accept: 'application/json; charset=utf-8',
-				}),
-				timeout: 10000,
-			});
-			const d = response.data || {};
-			return {
-				success: d.statusCode === 0,
-				data: d,
-			};
-		} catch (error) {
-			return {
-				success: false,
-				error: error.response?.data || error.message
-			};
-		}
-	},
-	// Assign Scratch Card (from pay_toing.har)
-	async assignScratchCard(tid = '', token = '') {
-		const url = `https://disc.swiggy.com/api/v1/scratch-card/assign`;
-		try {
-			const response = await axios.post(url, {}, {
-				headers: buildDiscHeaders(tid, token),
-				timeout: 10000,
-			});
-			return {
-				success: true,
-				data: response.data
-			};
-		} catch (error) {
-			return {
-				success: false,
-				error: error.response?.data || error.message
-			};
-		}
-	},
-	// Live Track Card (from toing_track.har & pay_toing.har)
-	async getTrackCard(orderId, tid = '', token = '') {
-		const url = `https://disc.swiggy.com/api/v2/track/card`;
-		try {
-			const response = await axios.post(url, {
-				fetchTrackWidgets: 1,
-				orderId: String(orderId),
-				orderType: 'FOOD',
-				showRateApp: 0
-			}, {
-				headers: buildDiscHeaders(tid, token),
-				responseType: 'arraybuffer',
-				timeout: 10000,
-			});
-			const buf = Buffer.isBuffer(response.data) ? response.data : Buffer.from(String(response.data || ''));
-			const rawStr = buf.toString('utf8');
-			// If JSON response
-			if (rawStr.trim().startsWith('{')) {
+				const rawData = response.data?.data;
+				const rawStatus = typeof rawData === 'string' ? rawData : (rawData?.status || rawData?.txn_status || rawData?.payment_status || 'pending');
+				const norm = String(rawStatus || 'pending').trim().toLowerCase();
+				let status = norm;
+				if (['success', 'completed', 'txn_success', 'state_success', 'paid'].includes(norm)) status = 'success';
+				else if (['failed', 'failure', 'declined', 'cancelled', 'canceled', 'state_failed'].includes(norm)) status = 'failed';
 				return {
 					success: true,
-					data: JSON.parse(rawStr)
+					status,
+					data: response.data,
+				};
+			} catch (error) {
+				return {
+					success: false,
+					status: 'error',
+					error: error.response?.data?.statusMessage || error.response?.data || error.message,
 				};
 			}
-			const clean = rawStr.replace(/[^\x20-\x7E\n]/g, ' ').replace(/\s+/g, ' ');
-			// Extract Delivery Partner phone (cta-call-de)
-			const deMatch = clean.match(/call-intent\?phoneNumber=([0-9+]{8,15})[^]{0,140}cta-call-de/);
-			const rxMatch = clean.match(/call-intent\?phoneNumber=([0-9+]{8,15})[^]{0,140}cta-restaurant/);
-			const statusJsonMatch = clean.match(/\{"status-message":"([^"]*)".*?"substatus-message":"([^"]*)".*?"eta_title":"([^"]*)"/);
-			const statusMsg = statusJsonMatch?.[1] || '';
-			const subMsg = statusJsonMatch?.[2] || '';
-			const etaTitle = statusJsonMatch?.[3] || '';
-			const etaText = etaTitle ? `${etaTitle} mins` : '';
-			return {
-				success: true,
-				data: {
-					data: {
-						order_status: statusMsg || '',
-						message: [subMsg, etaText ? `ETA: ${etaText}` : ''].filter(Boolean).join(' • '),
-						eta: etaText,
-						delivery_boy: {
-							mobile: deMatch?.[1] || '',
-						},
-						de_details: {
-							mobile: deMatch?.[1] || '',
-						},
-						restaurant_phone: rxMatch?.[1] || '',
-					}
+		},
+		// Get Single Order Details (from chkout.swiggy.com)
+		async getSingleOrder(orderId, tid = '', token = '') {
+				const url = `https://chkout.swiggy.com/api/v1/order/getSingleOrder?order_id=${orderId}`;
+				try {
+					const response = await axios.get(url, {
+						headers: buildDiscHeaders(tid, token),
+						timeout: 10000,
+					});
+					return {
+						success: true,
+						data: response.data
+					};
+				} catch (error) {
+					return {
+						success: false,
+						error: error.response?.data || error.message
+					};
 				}
-			};
-		} catch (error) {
-			return {
-				success: false,
-				error: error.response?.data?.statusMessage || error.message
-			};
-		}
-	},
+			},
+			// Parse protobuf OrderDetails widgets from disc.swiggy.com/api/v1/account/orders
+			parseOrdersProtobuf(buf) {
+				const orders = [];
+				const str = Buffer.isBuffer(buf) ? buf.toString('latin1') : String(buf || '');
+				const marker = 'swiggy.gandalf.widgets.v2.OrderDetails';
+				let pos = 0;
+				const readLenStr = (chunk, idx) => {
+					if (idx < 0 || idx >= chunk.length) return '';
+					const len = chunk.charCodeAt(idx);
+					if (len > 0 && len < 140 && idx + 1 + len <= chunk.length) {
+						return Buffer.from(chunk.slice(idx + 1, idx + 1 + len), 'latin1').toString('utf8').trim();
+					}
+					return '';
+				};
+				while ((pos = str.indexOf(marker, pos)) !== -1) {
+					const nextPos = str.indexOf(marker, pos + marker.length);
+					const chunk = str.slice(pos + marker.length, nextPos !== -1 ? nextPos : pos + marker.length + 2500);
+					// Clean ASCII words for fallback
+					const words = chunk.replace(/[\x00-\x1F\x7F-\xFF]+/g, '|').split('|').map((w) => w.trim()).filter((w) => w.length >= 1);
+					const orderId = chunk.match(/\b([0-9]{12,18})\b/)?.[1] || '';
+					// Extract restaurant name (usually after order_id and restaurant_id)
+					let restaurantName = '';
+					const idIdx = words.findIndex((w) => w === orderId);
+					if (idIdx !== -1) {
+						for (let i = idIdx + 1; i < Math.min(idIdx + 5, words.length); i++) {
+							if (!/^[0-9]+$/.test(words[i]) && words[i].length >= 2) {
+								restaurantName = words[i].replace(/["*]+$/, '').trim();
+								break;
+							}
+						}
+					}
+					// Protobuf field tags inside OrderDetails:
+					// 0x2a = total ("₹52"), 0x32 = status ("Delivered"), 0x62 = items summary, 0x6a = order time
+					let orderTotal = '';
+					let orderStatus = '';
+					let itemsSummary = '';
+					let orderTime = '';
+					for (let i = 0; i < chunk.length - 3; i++) {
+						const b = chunk.charCodeAt(i);
+						if (b === 0x2a && !orderTotal) {
+							const v = readLenStr(chunk, i + 1);
+							const tm = v.match(/₹\s*([0-9]+(?:\.[0-9]+)?)/);
+							if (tm) orderTotal = tm[1];
+						} else if (b === 0x32 && !orderStatus) {
+							const v = readLenStr(chunk, i + 1);
+							if (/^[A-Za-z\s]{3,25}$/.test(v)) orderStatus = v;
+						} else if (b === 0x62 && !itemsSummary) {
+							const v = readLenStr(chunk, i + 1);
+							if (v.length >= 3 && /[A-Za-z]/.test(v) && !/[\x00-\x1F₹]/.test(v) && v !== 'delivery') itemsSummary = v;
+						} else if (b === 0x6a && !orderTime) {
+							const v = readLenStr(chunk, i + 1);
+							if (/^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|[0-9]{1,2})/i.test(v) && /\d{1,2}:\d{2}\s*(?:AM|PM)/i.test(v)) {
+								orderTime = v;
+							}
+						}
+					}
+					// Parse items from summary like "Rasedar subji (2),Egg bhujiya (1)"
+					const items = itemsSummary ? itemsSummary.split(',').map((part) => {
+						const m = part.trim().match(/^(.+?)\s*\((\d+)\)$/);
+						return m ? {
+							name: m[1].trim(),
+							quantity: parseInt(m[2], 10) || 1,
+							cost: 0
+						} : {
+							name: part.trim(),
+							quantity: 1,
+							cost: 0
+						};
+					}).filter((it) => it.name) : [];
+					if (orderId && !orders.some((o) => o.order_id === orderId)) {
+						orders.push({
+							order_id: orderId,
+							restaurant_name: restaurantName || 'Swiggy Toing Restaurant',
+							order_total: orderTotal || '0',
+							order_status: (orderStatus || 'DELIVERED').toUpperCase(),
+							delivery_address: '',
+							order_time: orderTime || 'Past Order',
+							items,
+						});
+					}
+					pos += marker.length;
+				}
+				return orders;
+			},
+			// Get Orders List
+			async getOrders(orderCount = 10, tid = '', token = '', lat = 25.6074, lng = 85.1587) {
+					const url = `https://disc.swiggy.com/api/v1/account/orders?order_count=${orderCount}`;
+					try {
+						const response = await axios.get(url, {
+							headers: buildDiscHeaders(tid, token, {
+								latitude: String(lat),
+								longitude: String(lng),
+								'current-latitude': String(lat),
+								'current-longitude': String(lng),
+							}),
+							responseType: 'arraybuffer',
+							timeout: 12000,
+						});
+						const orders = this.parseOrdersProtobuf(response.data);
+						return {
+							success: true,
+							orders,
+							data: response.data,
+						};
+					} catch (error) {
+						return {
+							success: false,
+							orders: [],
+							error: error.response?.data || error.message
+						};
+					}
+				},
+				/* ==========================================================
+				   6. REWARDS & AUTOMATIONS (Direct from profile & disc)
+				   ========================================================== */
+				// Claim Referral / Reveal Reward (from toing_claim.har)
+				async claimReferral(referralCode, tid = '', token = '') {
+						const url = `https://profile.swiggy.com/api/v1/referral/reveal`;
+						try {
+							const response = await axios.post(url, {
+								campaign_id: 'ToingCampaign',
+								referral_code: String(referralCode || '1130EEDF').trim(),
+							}, {
+								headers: buildDiscHeaders(tid, token, {
+									accept: 'application/json; charset=utf-8',
+								}),
+								timeout: 10000,
+							});
+							const d = response.data || {};
+							return {
+								success: d.statusCode === 0,
+								data: d,
+							};
+						} catch (error) {
+							return {
+								success: false,
+								error: error.response?.data || error.message
+							};
+						}
+					},
+					// Assign Scratch Card (from pay_toing.har)
+					async assignScratchCard(tid = '', token = '') {
+							const url = `https://disc.swiggy.com/api/v1/scratch-card/assign`;
+							try {
+								const response = await axios.post(url, {}, {
+									headers: buildDiscHeaders(tid, token),
+									timeout: 10000,
+								});
+								return {
+									success: true,
+									data: response.data
+								};
+							} catch (error) {
+								return {
+									success: false,
+									error: error.response?.data || error.message
+								};
+							}
+						},
+						// Live Track Card (from toing_track.har & pay_toing.har)
+						async getTrackCard(orderId, tid = '', token = '') {
+							const url = `https://disc.swiggy.com/api/v2/track/card`;
+							try {
+								const response = await axios.post(url, {
+									fetchTrackWidgets: 1,
+									orderId: String(orderId),
+									orderType: 'FOOD',
+									showRateApp: 0
+								}, {
+									headers: buildDiscHeaders(tid, token),
+									responseType: 'arraybuffer',
+									timeout: 10000,
+								});
+								const buf = Buffer.isBuffer(response.data) ? response.data : Buffer.from(String(response.data || ''));
+								const rawStr = buf.toString('utf8');
+								// If JSON response
+								if (rawStr.trim().startsWith('{')) {
+									return {
+										success: true,
+										data: JSON.parse(rawStr)
+									};
+								}
+								const clean = rawStr.replace(/[^\x20-\x7E\n]/g, ' ').replace(/\s+/g, ' ');
+								// Extract Delivery Partner phone (cta-call-de)
+								const deMatch = clean.match(/call-intent\?phoneNumber=([0-9+]{8,15})[^]{0,140}cta-call-de/);
+								const rxMatch = clean.match(/call-intent\?phoneNumber=([0-9+]{8,15})[^]{0,140}cta-restaurant/);
+								const statusJsonMatch = clean.match(/\{"status-message":"([^"]*)".*?"substatus-message":"([^"]*)".*?"eta_title":"([^"]*)"/);
+								const statusMsg = statusJsonMatch?.[1] || '';
+								const subMsg = statusJsonMatch?.[2] || '';
+								const etaTitle = statusJsonMatch?.[3] || '';
+								const etaText = etaTitle ? `${etaTitle} mins` : '';
+								return {
+									success: true,
+									data: {
+										data: {
+											order_status: statusMsg || '',
+											message: [subMsg, etaText ? `ETA: ${etaText}` : ''].filter(Boolean).join(' • '),
+											eta: etaText,
+											delivery_boy: {
+												mobile: deMatch?.[1] || '',
+											},
+											de_details: {
+												mobile: deMatch?.[1] || '',
+											},
+											restaurant_phone: rxMatch?.[1] || '',
+										}
+									}
+								};
+							} catch (error) {
+								return {
+									success: false,
+									error: error.response?.data?.statusMessage || error.message
+								};
+							}
+						},
 };
 module.exports = SwiggyService;
