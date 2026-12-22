@@ -1554,7 +1554,7 @@ async function loadSearchDishesView(restaurants, query) {
 	openNowText.textContent = 'dishes';
 	let html = '';
 	dishes.forEach((item) => {
-		const dPct = (item.originalPrice && item.originalPrice > item.price) ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100) : 0;
+		const dPct = item.lowerPct || ((item.originalPrice && item.originalPrice > item.price) ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100) : 0);
 		html += `
       <div class="dish-item-card" onclick="selectRestaurant('${item.restId}')" style="cursor:pointer;">
         <div class="dish-item-info">
@@ -2033,7 +2033,7 @@ function renderMenuItems() {
 			const cartMatches = Object.values(state.cart.items).filter((ci) => ci.baseId === item.id || ci.id === item.id);
 			const qty = cartMatches.reduce((sum, ci) => sum + ci.quantity, 0);
 			const primaryCartId = cartMatches[0]?.id || item.id;
-			const discountPct = (item.originalPrice && item.originalPrice > item.price) ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100) : 0;
+			const discountPct = item.lowerPct || ((item.originalPrice && item.originalPrice > item.price) ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100) : 0);
 			const isOutOfStock = item.inStock === false;
 			chunk += `
         <div class="dish-item-card" style="${isOutOfStock ? 'opacity:0.62;' : ''}">
