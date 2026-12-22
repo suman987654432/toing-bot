@@ -1564,12 +1564,12 @@ async function loadSearchDishesView(restaurants, query) {
           </div>
           <div class="dish-item-name">${escapeHtml(item.name)}</div>
           <div class="dish-price-row">
-            ${dPct > 0 ? `<span class="dish-orig-price">₹${item.originalPrice}</span><span class="dish-price-pill">₹${item.price}</span>` : `<span class="dish-price">₹${item.price}</span>`}
+            ${item.hasStrikePrice && item.originalPrice > item.price ? `<span class="dish-orig-price">₹${item.originalPrice}</span><span class="dish-price-pill">₹${item.price}</span>` : `<span class="dish-price">₹${item.price}</span>`}
           </div>
-          ${dPct > 0 ? `<div class="dish-our-bot-lower"><span>👀</span><span>Our app: ${dPct}% lower</span></div>` : ''}
+          ${dPct > 0 ? `<div class="dish-our-bot-lower"><span>👀</span><span>Our App: ${dPct}% lower</span></div>` : (item.originalPrice > item.price ? `<div class="dish-other-apps"><span>👀</span><span>Other apps: ₹${item.originalPrice}</span></div>` : '')}
         </div>
         <div class="dish-img-action-wrap">
-          ${item.imageUrl ? `<img class="dish-thumb-img" loading="lazy" decoding="async" src="${item.imageUrl}" alt="${escapeHtml(item.name)}" />` : '<div class="dish-thumb-empty"></div>'}
+          ${item.imageUrl ? `<img class="dish-thumb-img" loading="lazy" decoding="async" src="${item.imageUrl}" alt="${escapeHtml(item.name)}" onerror="if(!this.dataset.retried){this.dataset.retried='1'; this.src=this.src.replace('media-assets.swiggy.com', 'toing-media-assets.swiggy.com');}else{this.style.display='none';}" />` : '<div class="dish-thumb-empty"></div>'}
           <div class="dish-btn-overlay">
             <button class="dish-add-pill-btn">VIEW</button>
           </div>
@@ -2043,14 +2043,14 @@ function renderMenuItems() {
             </div>
             <div class="dish-item-name">${item.name}</div>
             <div class="dish-price-row">
-              ${discountPct > 0 ? `<span class="dish-orig-price">₹${item.originalPrice}</span><span class="dish-price-pill">₹${item.price}</span>` : `<span class="dish-price">₹${item.price}</span>`}
+              ${item.hasStrikePrice && item.originalPrice > item.price ? `<span class="dish-orig-price">₹${item.originalPrice}</span><span class="dish-price-pill">₹${item.price}</span>` : `<span class="dish-price">₹${item.price}</span>`}
             </div>
-            ${discountPct > 0 ? `<div class="dish-our-bot-lower"><span>👀</span><span>Our App: ${discountPct}% lower</span></div>` : ''}
+            ${discountPct > 0 ? `<div class="dish-our-bot-lower"><span>👀</span><span>Our App: ${discountPct}% lower</span></div>` : (item.originalPrice > item.price ? `<div class="dish-other-apps"><span>👀</span><span>Other apps: ₹${item.originalPrice}</span></div>` : '')}
             ${isOutOfStock ? `<div style="margin-top:4px; display:inline-block; font-size:11px; font-weight:700; color:#be185d; background:#fdf2f8; padding:2px 8px; border-radius:6px;">${escapeHtml(item.nextAvailableText || 'Currently unavailable')}</div>` : ''}
             ${item.description ? `<div class="dish-item-desc">${item.description}</div>` : ''}
           </div>
           <div class="dish-img-action-wrap">
-            ${item.imageUrl ? `<img class="dish-thumb-img" style="${isOutOfStock ? 'filter:grayscale(1);' : ''}" loading="lazy" decoding="async" src="${item.imageUrl}" alt="${item.name}" onerror="if(!this.dataset.retried){this.dataset.retried='1'; this.src=this.src.replace('media-assets.swiggy.com', 'toing-media-assets.swiggy.com');}" />` : '<div class="dish-thumb-empty"></div>'}
+            ${item.imageUrl ? `<img class="dish-thumb-img" style="${isOutOfStock ? 'filter:grayscale(1);' : ''}" loading="lazy" decoding="async" src="${item.imageUrl}" alt="${item.name}" onerror="if(!this.dataset.retried){this.dataset.retried='1'; this.src=this.src.replace('media-assets.swiggy.com', 'toing-media-assets.swiggy.com');}else{this.style.display='none';}" />` : '<div class="dish-thumb-empty"></div>'}
             <div class="dish-btn-overlay">
               ${isOutOfStock ? `
                 <button class="dish-add-pill-btn" disabled style="background:#e2e8f0; color:#64748b; border-color:#cbd5e1; cursor:not-allowed; font-size:11px;">Unavailable</button>

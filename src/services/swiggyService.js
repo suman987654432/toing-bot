@@ -1250,6 +1250,7 @@ const SwiggyService = {
 				const mList = fullChunk.match(/swiggy_listing_price[^\d]+([0-9]{3,6})/);
 				const metaFinal = mFinal ? Math.round(parseInt(mFinal[1], 10) / 100) : 0;
 				const metaList = mList ? Math.round(parseInt(mList[1], 10) / 100) : 0;
+				const hasStrikePrice = Boolean(metaFinal >= 1 && metaList > metaFinal);
 				if (metaFinal >= 1 && metaFinal <= 3500 && (!price || metaFinal < price)) {
 					price = metaFinal;
 				}
@@ -1316,6 +1317,7 @@ const SwiggyService = {
 						category,
 						price: finalPrice,
 						originalPrice: finalOrigPrice,
+						hasStrikePrice,
 						lowerPct,
 						isVeg,
 						inStock,
