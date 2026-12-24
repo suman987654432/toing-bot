@@ -12,6 +12,7 @@ const {
 	isAdminUser
 } = require('../models/Settings');
 const SwiggyService = require('../services/swiggyService');
+router.get('/health', (req, res) => res.json({ ok: true, uptime: Math.round(process.uptime()) }));
 router.use((req, res, next) => SwiggyService.runWithSession({}, next));
 const BharatPeService = require('../services/bharatpeService');
 const pendingRecharges = new Map();
